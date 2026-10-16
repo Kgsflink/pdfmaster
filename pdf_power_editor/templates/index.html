@@ -1,0 +1,1628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PDF Power Editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{
+  --bg:#0b1220; --panel:#141f33; --panel2:#0f1a2c; --line:#26364f; --txt:#e6edf7; --muted:#93a4bd;
+  --acc:#38bdf8; --acc2:#0284c7; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; --vio:#8b5cf6;
+  --hdr:auto; --radius:10px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+  background:var(--bg); color:var(--txt); overflow:hidden}
+button,.btn,input,select,textarea{font:inherit}
+button,.btn{background:#1e2c44; color:var(--txt); border:1px solid var(--line); border-radius:8px;
+  padding:7px 11px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:6px;
+  white-space:nowrap; min-height:34px}
+button:hover,.btn:hover{background:#26374f; border-color:#3b5170}
+button.primary,.btn.primary{background:var(--acc2); border-color:var(--acc2); color:#fff}
+button.primary:hover{background:var(--acc)}
+button.ok{background:#166534;border-color:#16a34a;color:#dcfce7}
+button.danger{background:#7f1d1d;border-color:#b91c1c;color:#fee2e2}
+button.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+button.ghost:hover{background:#1b2941;color:var(--txt)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.active,button.toggle.active{background:var(--acc2);color:#fff;border-color:var(--acc)}
+input,select,textarea{background:var(--panel2); border:1px solid var(--line); color:var(--txt);
+  border-radius:8px; padding:7px 9px; min-height:34px}
+input[type=text],input:not([type]){width:170px}
+input[type=number]{width:74px}
+input[type=color]{padding:2px; width:40px; min-height:30px}
+input[type=range]{min-height:auto;padding:0;width:110px}
+label.ck{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;white-space:nowrap}
+.muted{color:var(--muted)} .small{font-size:12px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sep{width:1px;height:22px;background:var(--line);flex:0 0 1px}
+.spacer{flex:1}
+.pill{font-size:11px;background:#22314a;padding:3px 9px;border-radius:20px;color:var(--muted);white-space:nowrap}
+.pill.user{background:#1e3a8a;color:#dbeafe}
+.pill.warn{background:#713f12;color:#fde68a}
+.pill.ok{background:#14532d;color:#bbf7d0}
+.brand{font-weight:800;font-size:16px;letter-spacing:.2px;display:flex;align-items:center;gap:7px}
+.brand b{background:linear-gradient(90deg,#38bdf8,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* ---------- layout ---------- */
+#app{display:flex;flex-direction:column;height:100dvh}
+header{background:linear-gradient(180deg,#182541,#111d33);border-bottom:1px solid var(--line);
+  padding:7px 10px;overflow-x:auto;flex:0 0 auto;max-height:46vh}
+header::-webkit-scrollbar{height:6px}
+#body{display:flex;flex:1;min-height:0;position:relative}
+#side{width:304px;flex:0 0 304px;background:var(--panel2);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;min-height:0}
+#sideTitle{padding:9px 12px 4px;font-weight:700;font-size:11px;letter-spacing:.08em;color:var(--muted);
+  text-transform:uppercase;display:flex;align-items:center;gap:8px}
+#sideMeta{padding:0 12px 8px;font-size:12px;color:var(--muted)}
+#results{list-style:none;margin:0;padding:0;overflow:auto;flex:1;-webkit-overflow-scrolling:touch}
+#results li{padding:8px 12px;border-bottom:1px solid #1b2941;cursor:pointer;font-size:12.5px}
+#results li:hover{background:#182741}
+#results li .pg{color:var(--acc);font-weight:700;margin-right:6px}
+#results li .ctx{display:block;color:var(--txt);margin-top:2px;word-break:break-word}
+#results li .kind{font-size:10px;padding:1px 6px;border-radius:9px;background:#2b3d5b;color:var(--muted);margin-left:6px}
+#results li .kind.ocr{background:#14532d;color:#86efac}
+#viewer{flex:1;overflow:auto;background:#070d18;position:relative;-webkit-overflow-scrolling:touch}
+#stage{position:relative;margin:14px auto;width:fit-content;box-shadow:0 8px 40px rgba(0,0,0,.6);background:#fff;
+  touch-action:manipulation}
+#pageImg{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
+#ovl{position:absolute;inset:0;touch-action:none}
+#hint{position:absolute;inset:auto 0 0 0;margin:auto;top:38%;color:#cbd5e1;text-align:center;font-size:14px;
+  background:#16233c;border:1px dashed var(--line);max-width:560px;padding:20px 22px;border-radius:14px;line-height:1.7}
+#hint code{background:#0b1220;padding:1px 5px;border-radius:5px;color:#93c5fd}
+.ovl-box{position:absolute;pointer-events:none;border-radius:2px}
+.sp{position:absolute;pointer-events:auto;cursor:text;border-radius:2px}
+.sp:hover{outline:1.5px solid var(--acc);background:rgba(56,189,248,.16)}
+.showspans .sp{outline:1px dashed rgba(56,189,248,.35)}
+.showocr .ow{outline:1px dashed rgba(34,197,94,.5)}
+.ow{position:absolute;pointer-events:auto;cursor:crosshair;border-radius:2px}
+.ow:hover{background:rgba(34,197,94,.22)}
+.sel{position:absolute;border:1.5px dashed var(--acc);background:rgba(56,189,248,.14);pointer-events:none;z-index:5}
+.hl{position:absolute;background:rgba(250,204,21,.42);outline:1.5px solid #eab308;border-radius:2px;
+  pointer-events:none;animation:pl 1.1s ease-in-out 3;z-index:4}
+@keyframes pl{50%{background:rgba(250,204,21,.12)}}
+.found{position:absolute;background:rgba(34,197,94,.25);outline:1.5px solid #22c55e;border-radius:2px;
+  pointer-events:none;z-index:3}
+.handle{position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--acc2);
+  box-shadow:0 1px 6px rgba(0,0,0,.45);pointer-events:auto;z-index:8;touch-action:none}
+.handle.mv{background:var(--acc2);border-color:#fff;cursor:move}
+.objframe{position:absolute;border:1.5px solid var(--vio);background:rgba(139,92,246,.10);z-index:6}
+.objframe.selobj{border-style:solid;border-width:2px}
+.ruler{position:absolute;left:0;right:0;height:2px;background:var(--ok);opacity:.8;z-index:9;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0c4a6e;color:#fff;
+  border:1px solid var(--acc2);padding:10px 16px;border-radius:10px;z-index:200;display:none;max-width:88vw;
+  box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:13px}
+#toast.err{background:#7f1d1d;border-color:#ef4444}
+#toast.ok{background:#14532d;border-color:#16a34a}
+#busy{position:fixed;inset:0;background:rgba(4,9,20,.55);display:none;z-index:190;align-items:center;
+  justify-content:center;flex-direction:column;gap:12px}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid #1e293b;border-top-color:var(--acc);
+  animation:sp .9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.modal{position:fixed;inset:0;background:rgba(1,6,16,.72);display:none;z-index:210;align-items:center;
+  justify-content:center;padding:12px;overflow:auto}
+.modal.open{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;width:520px;
+  max-width:96vw;max-height:92dvh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.card h3{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+.card textarea{width:100%;min-height:90px;resize:vertical}
+.grid{display:grid;gap:8px}
+.icons{grid-template-columns:repeat(auto-fill,minmax(58px,1fr));max-height:290px;overflow:auto;padding:2px}
+.icons button{flex-direction:column;gap:3px;font-size:10px;padding:6px 2px;min-height:auto;color:var(--muted)}
+.icons button svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7}
+.icons button.sel{background:var(--acc2);color:#fff;border-color:var(--acc)}
+.progress{height:9px;background:#0d1728;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e,#38bdf8);transition:width .25s}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:12.5px}
+.kv b{color:var(--muted);font-weight:600}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:6px 10px;font-size:12.5px}
+.tabs button.on{background:var(--acc2);border-color:var(--acc);color:#fff}
+.tabpane{display:none} .tabpane.on{display:block}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #22314a;vertical-align:middle}
+th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--panel2)}
+.scroll{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.tag{font-size:10.5px;padding:2px 7px;border-radius:9px;background:#22314a;color:var(--muted)}
+.tag.pending{background:#713f12;color:#fde68a}.tag.active{background:#14532d;color:#bbf7d0}
+.tag.blocked,.tag.rejected{background:#7f1d1d;color:#fecaca}
+.drop{position:absolute;inset:0;border:3px dashed var(--acc);background:rgba(56,189,248,.09);display:none;
+  align-items:center;justify-content:center;font-size:20px;color:#e0f2fe;z-index:120;text-align:center;padding:20px}
+.drop.on{display:flex}
+.toolwrap{position:relative;display:inline-flex}
+.flyout{position:absolute;top:calc(100% + 6px);left:0;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;padding:10px;z-index:150;display:none;min-width:250px;box-shadow:0 16px 40px rgba(0,0,0,.55)}
+.flyout.open{display:block}
+.flyout input[type=text],.flyout input:not([type]){width:100%}
+@media (max-width:900px){
+  #side{position:absolute;left:0;top:0;bottom:0;z-index:100;transform:translateX(-102%);
+    transition:transform .22s ease;box-shadow:12px 0 40px rgba(0,0,0,.5);width:min(88vw,330px);flex-basis:auto}
+  #side.open{transform:none}
+  header{padding:6px 8px;max-height:52vh}
+  .brand{font-size:14px}
+  input[type=text],input:not([type]){width:126px}
+  .card{padding:13px}
+  #stage{margin:8px auto}
+  button,.btn{padding:8px 10px;min-height:38px}    /* bigger touch targets */
+  .hide-sm{display:none !important}
+}
+@media (max-width:560px){
+  .brand small{display:none}
+  .icons{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hdr">
+    <div class="row">
+      <span class="brand">⚡<b>PDF Power Editor</b><small class="muted hide-sm" style="font-weight:400"> edit · OCR · icons · DOCX</small></span>
+      <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+      <button id="btnOpen" class="primary">📂 Open PDF</button>
+      <button id="btnSide" class="ghost" title="Toggle panel">☰</button>
+      <span id="docName" class="muted hide-sm">No document open</span>
+      <span class="spacer"></span>
+      <span id="userPill" class="pill user">…</span>
+      <span id="quotaPill" class="pill">quota …</span>
+      <button id="btnMore" class="ghost" title="More">⋯</button>
+      <a id="adminLink" class="btn hide-sm" href="/admin" style="display:none">🛠 Admin</a>
+      <a class="btn hide-sm" href="/logout">⎋</a>
+      <button id="btnSave" class="ok" disabled>💾 Save</button>
+      <button id="btnDl" class="primary" disabled>⬇ PDF</button>
+    </div>
+
+    <div class="row" id="navRow" style="display:none;margin-top:7px">
+      <button id="prev" title="Previous page (←)">◀</button>
+      <input id="pageNum" type="number" value="1" min="1" style="width:64px">
+      <span class="muted">/ <b id="pageCount">0</b></span>
+      <button id="next" title="Next page (→)">▶</button>
+      <span class="sep"></span>
+      <button id="zoomOut" title="Zoom out (−)">−</button>
+      <span id="zoomLbl" class="muted small">100%</span>
+      <button id="zoomIn" title="Zoom in (+)">+</button>
+      <button id="zoomFit" title="Fit to screen">⤢</button>
+      <span class="sep"></span>
+      <span class="pill" id="modePill">Mode: view</span>
+      <button id="btnUndo" title="Undo (Ctrl+Z)" disabled>↶</button>
+      <button id="btnRedo" title="Redo (Ctrl+Y)" disabled>↷</button>
+      <span class="spacer"></span>
+      <span id="saveState" class="pill">clean</span>
+    </div>
+  </header>
+
+  <div id="body">
+    <aside id="side">
+      <div id="sideTitle">Tools <span class="spacer"></span>
+        <button id="btnSideClose" class="ghost small" style="min-height:22px;padding:0 6px">✕</button></div>
+      <div style="padding:0 10px 8px" class="row small">
+        <span class="muted">Pages:</span><b id="sidePages">–</b>
+        <span class="muted">OCR:</span><b id="sideOcr">0</b>
+        <span class="muted">Size:</span><b id="sideSize">–</b>
+      </div>
+      <div id="sideMeta">Open a PDF to see search results and actions here.</div>
+      <ul id="results"></ul>
+    </aside>
+
+    <div id="viewer">
+      <div id="stage" style="display:none">
+        <img id="pageImg" alt="page">
+        <div id="ovl"></div>
+      </div>
+      <div id="hint">
+        <b>Open a PDF to begin</b><br><br>
+        • <b>Edit</b> – click any text to retype it in place (font, size &amp; colour kept).<br>
+        • <b>Box</b> – drag over lines to replace a whole block.<br>
+        • <b>Move</b> – drag text, images, icons &amp; stamps; resize with the blue handles.<br>
+        • <b>Add</b> – text, <b>icons</b> (vector), images, stamps, shapes, ink, annotations.<br>
+        • <b>Erase</b> – white-out, delete text/images, or <b>inpaint</b> objects away.<br>
+        • <b>Enhance</b> – deskew, denoise, flatten, contrast, sharpen, binarize, upscale.<br>
+        • <b>OCR</b> – scanned pages become editable (colour &amp; bold are detected).<br>
+        • <b>DOCX</b> – export with the exact layout &amp; formatting.<br>
+        <span class="muted">Works on phones &amp; tablets too — pinch to zoom, drag to pan.</span>
+      </div>
+      <div class="drop" id="drop">Drop your PDF here</div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= toolbar (modes) ======================= -->
+<div id="tools" style="display:none;position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:120;
+     background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:7px;box-shadow:0 14px 40px rgba(0,0,0,.6);
+     max-width:96vw;overflow-x:auto">
+  <div class="row" style="flex-wrap:nowrap">
+    <button data-mode="view" class="mode">👁 View</button>
+    <button data-mode="edit" class="mode">✏️ Edit</button>
+    <button data-mode="box" class="mode">▭ Box</button>
+    <button data-mode="move" class="mode">✥ Move</button>
+    <button data-mode="select" class="mode">⬚ Select</button>
+    <span class="sep"></span>
+    <button id="btnAddText">➕ Text</button>
+    <button id="btnIcons">😀 Icon</button>
+    <button id="btnImage">🖼 Image</button>
+    <button id="btnStamp">🏵 Stamp</button>
+    <button id="btnShape">◇ Shape</button>
+    <button id="btnInk">✍ Ink</button>
+    <button id="btnAnnot">🖍 Mark</button>
+    <button id="btnErase">🧽 Erase</button>
+    <button id="btnEnhance">✨ Enhance</button>
+    <span class="sep"></span>
+    <button id="btnSearch">🔍 Find</button>
+    <button id="btnOcr">🔤 OCR</button>
+    <button id="btnGo">⇥ Go</button>
+    <button id="btnPageOps">📄 Page</button>
+    <button id="btnExport">📝 DOCX</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="busy"><div class="spin"></div><div id="busyMsg" class="small muted">working…</div>
+  <div class="progress" style="width:250px"><i id="busyBar"></i></div>
+  <button id="busyCancel" class="ghost small" style="display:none">Cancel</button></div>
+
+<!-- ======================= modals ======================= -->
+<div class="modal" id="mFind"><div class="card">
+  <h3>🔍 Find &amp; Replace <span class="pill" id="findEngine">text + OCR</span></h3>
+  <div class="grid" style="grid-template-columns:1fr">
+    <input id="fFind" placeholder="Find…" style="width:100%">
+    <input id="fRepl" placeholder="Replace with… (empty = delete)" style="width:100%">
+  </div>
+  <div class="row" style="margin-top:8px">
+    <label class="ck"><input type="checkbox" id="fCase"> match case</label>
+    <label class="ck"><input type="checkbox" id="fWhole"> whole words</label>
+    <label class="ck"><input type="checkbox" id="fRegex"> regex</label>
+    <label class="ck"><input type="checkbox" id="fDehy" checked> de-hyphenate line breaks</label>
+    <label class="ck"><input type="checkbox" id="fPrev" checked> treat separators loosely (“a - b” = “a b”)</label>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <label class="ck"><input type="checkbox" id="fText" checked> text layer</label>
+    <label class="ck"><input type="checkbox" id="fOcr" checked> OCR layer</label>
+    <label class="ck"><input type="checkbox" id="fCaseKeep" checked> keep ALL-CAPS style</label>
+    <label class="ck"><input type="checkbox" id="fInpaint"> inpaint OCR text (slower)</label>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <span class="muted small">Fit mode</span>
+    <select id="fMode">
+      <option value="auto" selected>Auto (shift the line when needed)</option>
+      <option value="surgical">Surgical (only the matched glyphs)</option>
+      <option value="reflow">Re-flow whole line</option>
+    </select>
+    <span class="muted small">Scope</span>
+    <select id="fScope"><option value="all">Whole document</option><option value="page">Current page</option>
+      <option value="range">Page range…</option></select>
+    <input id="fPages" placeholder="6-23, 45" style="display:none">
+    <label class="ck">size ×<input id="fScale" type="number" value="1" step="0.05" min="0.4" max="3"></label>
+  </div>
+  <div class="row right" style="margin-top:12px;justify-content:flex-end">
+    <button id="fRun" class="primary">Find</button>
+    <button id="fReplPage">Replace in page</button>
+    <button id="fReplAll" class="primary">Replace ALL</button>
+    <button class="ghost" data-close>Close</button>
+  </div>
+  <div id="fLog" class="small muted" style="margin-top:8px"></div>
+</div></div>
+
+<div class="modal" id="mText"><div class="card">
+  <h3 id="textTitle">Edit text</h3>
+  <textarea id="tBody" placeholder="Type the new text…"></textarea>
+  <div class="row" style="margin-top:9px">
+    <label class="ck">size<input id="tSize" type="number" step="0.5" min="3" max="300"></label>
+    <button id="tB" class="tg"><b>B</b></button><button id="tI" class="tg"><i>I</i></button>
+    <button id="tU" class="tg"><u>U</u></button>
+    <label class="ck">colour<input id="tColor" type="color" value="#000000"></label>
+    <label class="ck">font<select id="tFont"><option value="">keep</option><option value="helv">Sans</option>
+      <option value="tiro">Serif</option><option value="cour">Mono</option></select></label>
+    <label class="ck">scale<input id="tScale" type="number" value="1" step="0.05" min="0.4" max="3"></label>
+  </div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <span class="muted small" id="tHint"></span><span class="spacer"></span>
+    <button class="ghost" data-close>Cancel</button><button id="tOk" class="primary">Apply</button>
+  </div>
+</div></div>
+
+<div class="modal" id="mIcons"><div class="card">
+  <h3>😀 Add icon <span class="pill">vector — stays crisp</span></h3>
+  <div class="grid icons" id="iconGrid"></div>
+  <div class="row" style="margin-top:10px">
+    <label class="ck">size<input id="iSize" type="number" value="36" min="6" max="400"></label>
+    <label class="ck">colour<input id="iColor" type="color" value="#0b4bd6"></label>
+    <label class="ck"><input type="checkbox" id="iFilled"> filled</label>
+    <label class="ck">rotate<input id="iRot" type="number" value="0" step="15" style="width:64px"></label>
+    <label class="ck">line<input id="iWidth" type="number" value="1.8" step="0.2" min="0.3" style="width:64px"></label>
+    <span class="spacer"></span>
+    <button class="ghost" data-close>Cancel</button>
+    <button id="iPlace" class="primary">Place on page</button>
+  </div>
+  <div class="muted small" style="margin-top:7px">Tip: after placing, switch to <b>Move</b> to drag / resize it.</div>
+</div></div>
+
+<div class="modal" id="mImage"><div class="card">
+  <h3>🖼 Insert image</h3>
+  <input type="file" id="imgFile" accept="image/*">
+  <div class="row" style="margin-top:9px">
+    <label class="ck">width<input id="imgW" type="number" value="220" min="8"></label>
+    <label class="ck">height<input id="imgH" type="number" value="160" min="8"></label>
+    <label class="ck"><input type="checkbox" id="imgKeep" checked> keep proportion</label>
+    <label class="ck">rotate<input id="imgRot" type="number" value="0" step="90" style="width:64px"></label>
+  </div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <button class="ghost" data-close>Cancel</button><button id="imgOk" class="primary">Insert at centre</button>
+  </div>
+</div></div>
+
+<div class="modal" id="mStamp"><div class="card">
+  <h3>🏵 Stamp</h3>
+  <input id="stText" placeholder="APPROVED / PAID / DRAFT…" value="APPROVED" style="width:100%">
+  <div class="row" style="margin-top:9px">
+    <label class="ck">colour<input id="stColor" type="color" value="#b00020"></label>
+    <label class="ck">border<input id="stWidth" type="number" value="1.4" step="0.2" min="0.4" style="width:64px"></label>
+    <label class="ck">rotate<input id="stRot" type="number" value="0" step="15" style="width:64px"></label>
+    <label class="ck">w<input id="stW" type="number" value="150" min="20"></label>
+    <label class="ck">h<input id="stH" type="number" value="46" min="12"></label>
+  </div>
+  <div class="row" style="margin-top:9px" id="stPresets"></div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <button class="ghost" data-close>Cancel</button><button id="stOk" class="primary">Place at centre</button>
+  </div>
+</div></div>
+
+<div class="modal" id="mShape"><div class="card">
+  <h3>◇ Shape / line / arrow / ink</h3>
+  <div class="tabs" id="shapeTabs">
+    <button data-shape="rect" class="on">Rectangle</button><button data-shape="ellipse">Ellipse</button>
+    <button data-shape="line">Line</button><button data-shape="arrow">Arrow</button>
+    <button data-shape="ink">Freehand ink</button>
+  </div>
+  <div class="row">
+    <label class="ck">colour<input id="shColor" type="color" value="#e11d48"></label>
+    <label class="ck">fill<input id="shFill" type="color" value="#ffffff"></label>
+    <label class="ck"><input type="checkbox" id="shUseFill"> filled</label>
+    <label class="ck">width<input id="shWidth" type="number" value="1.8" step="0.2" min="0.3" style="width:64px"></label>
+    <label class="ck">opacity<input id="shOpacity" type="range" min="0.1" max="1" step="0.05" value="1"></label>
+  </div>
+  <div class="muted small" style="margin-top:8px" id="shapeHint">
+    Drag on the page to draw. Freehand ink: drag continuously; lift to finish.
+  </div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <button class="ghost" data-close>Cancel</button><button id="shArm" class="primary">Start drawing</button>
+  </div>
+</div></div>
+
+<div class="modal" id="mAnnot"><div class="card">
+  <h3>🖍 Mark &amp; annotate</h3>
+  <div class="tabs" id="anTabs">
+    <button data-an="highlight" class="on">Highlight</button><button data-an="underline">Underline</button>
+    <button data-an="strikeout">Strike-out</button><button data-an="squiggly">Squiggly</button>
+    <button data-an="freetext">Free text</button><button data-an="note">Sticky note</button>
+  </div>
+  <div class="row">
+    <label class="ck">colour<input id="anColor" type="color" value="#ffe14d"></label>
+    <label class="ck">opacity<input id="anOpacity" type="range" min="0.1" max="1" step="0.05" value="0.45"></label>
+    <label class="ck" id="anTextWrap" style="display:none">text<input id="anText" placeholder="Note text…"></label>
+  </div>
+  <div class="muted small" style="margin-top:8px" id="anHint">
+    Select text first (Edit/Box mode click), or drag to mark an area.
+  </div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <button class="ghost" data-close>Cancel</button><button id="anArm" class="primary">Mark now</button>
+  </div>
+</div></div>
+
+<div class="modal" id="mErase"><div class="card">
+  <h3>🧽 Erase / remove</h3>
+  <div class="tabs" id="erTabs">
+    <button data-er="white" class="on">White-out</button><button data-er="inpaint">Inpaint (rebuild background)</button>
+    <button data-er="text">Remove text only</button><button data-er="image">Remove image only</button>
+    <button data-er="remove">Hard remove</button><button data-er="black">Black redaction</button>
+  </div>
+  <div class="row">
+    <label class="ck"><input type="checkbox" id="erLineArt"> also remove vector lines</label>
+    <label class="ck">colour<input id="erColor" type="color" value="#ffffff"></label>
+  </div>
+  <div class="muted small" style="margin-top:8px" id="erHint">
+    Drag on the page to erase that area. Inpaint needs the area to contain content worth rebuilding.
+  </div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <button class="ghost" data-close>Cancel</button><button id="erArm" class="primary">Start erasing</button>
+  </div>
+</div></div>
+
+<div class="modal" id="mEnhance"><div class="card">
+  <h3>✨ Enhance scan / page</h3>
+  <div class="row" id="enhOps"></div>
+  <div class="row" style="margin-top:9px">
+    <label class="ck">denoise<input id="enDenoise" type="number" value="7" min="1" max="30" style="width:64px"></label>
+    <label class="ck">sharpen %<input id="enSharp" type="number" value="130" min="0" max="300" style="width:74px"></label>
+    <label class="ck">contrast ×<input id="enContrast" type="number" value="1" step="0.1" min="0.2" max="3" style="width:68px"></label>
+    <label class="ck">upscale ×<input id="enUpscale" type="number" value="2" step="0.5" min="1" max="4" style="width:68px"></label>
+    <label class="ck">angle<input id="enRotate" type="number" value="0" step="0.5" style="width:70px"></label>
+  </div>
+  <div class="row" style="margin-top:9px">
+    <span class="muted small">Apply to</span>
+    <select id="enScope"><option value="page">Current page</option><option value="all">Whole document</option>
+      <option value="range">Page range…</option></select>
+    <input id="enPages" placeholder="1-20" style="display:none">
+    <label class="ck">DPI<input id="enDpi" type="number" value="200" step="50" min="100" max="600" style="width:74px"></label>
+  </div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <button class="ghost" data-close>Cancel</button><button id="enOk" class="primary">Apply enhancement</button>
+  </div>
+  <div class="muted small" style="margin-top:7px" id="enEngine"></div>
+</div></div>
+
+<div class="modal" id="mOcr"><div class="card">
+  <h3>🔤 OCR <span class="pill" id="ocrEngine">…</span></h3>
+  <div class="row" style="gap:10px;flex-wrap:wrap">
+    <label class="ck" style="flex:1 1 210px">Language
+      <select id="ocrLang" style="min-width:150px">
+        <option value="auto" selected>Auto — हिन्दी + English (best)</option>
+      </select>
+    </label>
+    <label class="ck" style="flex:1 1 210px">Engine
+      <select id="ocrBackend" style="min-width:150px">
+        <option value="auto" selected>Auto (best for the language)</option>
+      </select>
+    </label>
+  </div>
+  <div class="muted small" id="ocrLangHint" style="margin-top:6px"></div>
+  <div class="row" style="margin-top:9px">
+    <input id="ocrPages" placeholder="6-23, 45, 3 (empty = all pages that need it)" style="width:100%">
+  </div>
+  <div class="row" style="margin-top:9px">
+    <label class="ck">DPI<input id="ocrDpi" type="number" value="200" step="50" min="120" max="600" style="width:80px"></label>
+    <label class="ck"><input type="checkbox" id="ocrForce"> re-do pages already OCR'd</label>
+    <label class="ck"><input type="checkbox" id="ocrOnlyNeeded" checked> only pages that need OCR</label>
+    <label class="ck" title="Runs a Devanagari pass for the Hindi words plus an English pass for the amounts, ids and Latin words — much better on mixed invoices/scans.">
+      <input type="checkbox" id="ocrMerge" checked> best quality (Hindi + English, 2 passes)</label>
+  </div>
+  <div class="muted small" style="margin-top:8px">OCR of scanned pages and of images inside pages makes their text
+    editable and searchable — English, हिन्दी (Devanagari), मराठी, संस्कृत and more scripts, also mixed on one page.
+    Colour, boldness and size are detected so replacements blend in.</div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <button class="ghost" data-close>Cancel</button>
+    <button id="ocrView">Show recognised text</button>
+    <button id="ocrPageBtn">OCR this page</button>
+    <button id="ocrGo" class="primary">Start OCR</button>
+  </div>
+  <div class="progress" style="margin-top:9px"><i id="ocrBar"></i></div>
+  <div class="small muted" id="ocrMsg"></div>
+  <pre id="ocrText" class="small" style="display:none;max-height:190px;overflow:auto;white-space:pre-wrap;
+       background:var(--bg2,#f6f7f9);border-radius:7px;padding:8px;margin-top:8px"></pre>
+</div></div>
+
+<div class="modal" id="mGo"><div class="card">
+  <h3>⇥ Go to page / document</h3>
+  <div class="row"><input id="goPage" type="number" value="1" min="1" style="width:90px">
+    <button id="goBtn" class="primary">Go</button>
+    <span class="muted small">Tip: Ctrl+P / ⌘+P also jumps</span></div>
+  <div class="row" style="margin-top:10px">
+    <input id="goFind" placeholder="or search a word to jump to…">
+    <button id="goFindBtn">Find</button>
+  </div>
+  <hr style="border-color:var(--line);margin:12px 0">
+  <h3 style="font-size:14px">Your documents</h3>
+  <div id="docList" class="small"></div>
+</div></div>
+
+<div class="modal" id="mPageOps"><div class="card">
+  <h3>📄 Page operations</h3>
+  <div class="row">
+    <button id="poRotL">⟲ Rotate left</button><button id="poRotR">⟳ Rotate right</button>
+    <button id="poDup">⧉ Duplicate</button><button id="poBlank">＋ Blank page</button>
+    <button id="poDel" class="danger">🗑 Delete page</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <label class="ck">page range<input id="poPages" placeholder="2-5, 9" style="width:150px"></label>
+    <span class="muted small">(used by rotate / delete / crop / extract / watermark / numbers)</span>
+  </div>
+  <hr style="border-color:var(--line);margin:10px 0">
+  <div class="row">
+    <input id="poMove" type="number" min="1" style="width:80px" placeholder="…">
+    <button id="poMoveBtn">Move current page to…</button>
+    <button id="poCrop">Crop to selection</button>
+    <button id="poCropReset">Reset crop</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <input id="poWM" placeholder="WATERMARK TEXT" style="width:190px">
+    <button id="poWMBtn">Add watermark</button>
+    <button id="poNumBtn">Add page numbers</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <input type="file" id="poMergeFile" accept="application/pdf,.pdf">
+    <button id="poMerge">Merge into this PDF</button>
+    <button id="poExtract">Extract pages → new PDF</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="poFlatten">Flatten / compress pages</button>
+    <label class="ck">quality<input id="poQuality" type="number" value="80" min="30" max="95" style="width:64px"></label>
+  </div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <button class="ghost" data-close>Close</button></div>
+</div></div>
+
+<div class="modal" id="mExport"><div class="card">
+  <h3>📝 Export DOCX (exact layout)</h3>
+  <div class="muted small">Each text line becomes a floating text box pinned to the page, images and tables keep
+    their exact position, font family / size / bold / italic / colour are preserved.</div>
+  <div class="row" style="margin-top:10px">
+    <label class="ck"><input type="checkbox" id="exImages" checked> include images</label>
+    <label class="ck"><input type="checkbox" id="exTables" checked> include tables</label>
+    <label class="ck"><input type="checkbox" id="exVector" checked> include rules/lines</label>
+    <label class="ck"><input type="checkbox" id="exScanned"> scanned pages as text (else image)</label>
+    <label class="ck"><input type="checkbox" id="exFlow"> flow mode (simple paragraphs)</label>
+  </div>
+  <div class="row" style="margin-top:9px">
+    <label class="ck">pages<input id="exPages" placeholder="empty = all" style="width:150px"></label>
+  </div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <button class="ghost" data-close>Close</button>
+    <button id="exGo" class="primary">Export DOCX</button>
+  </div>
+  <div class="progress" style="margin-top:9px"><i id="exBar"></i></div>
+  <div class="small muted" id="exMsg"></div>
+</div></div>
+
+<div class="modal" id="mMore"><div class="card">
+  <h3>⋯ More</h3>
+  <div class="row" id="moreRow"></div>
+  <hr style="border-color:var(--line);margin:12px 0">
+  <div class="kv" id="sysInfo"></div>
+</div></div>
+
+<script>
+"use strict";
+/* ===================================================================== *
+ *  PDF Power Editor — front-end
+ *  Works with mouse, touch and pen; responsive for desktop + Android.
+ * ===================================================================== */
+const $ = id => document.getElementById(id);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+const PX = 1;                                     // css px per pdf pt (viewer)
+const HIT_PAD = 1.5;
+
+const S = {
+  id:null, name:"", pages:0, page:0, zoom:1, rot:0, pw:595, ph:842,
+  mode:"view", layers:null, caps:null, me:null, busyJob:null,
+  sel:{active:false,x0:0,y0:0,x1:0,y1:0}, armed:null, icon:"check",
+  obj:null, drag:null, findHits:[], activeHit:-1, ink:[], lastResult:null
+};
+
+/* ------------------------------- utils ------------------------------- */
+function toast(msg, kind){
+  const t = $("toast"); t.className = kind||""; t.textContent = msg; t.style.display="block";
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.style.display="none", kind==="err"?8000:4200);
+}
+function busy(on, msg, pct){
+  $("busy").style.display = on ? "flex" : "none";
+  if(msg) $("busyMsg").textContent = msg;
+  $("busyBar").style.width = (pct==null?0:pct)+"%";
+}
+function esc(s){return (s==null?"":String(s)).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function fmtSize(b){ if(!b) return "–"; const u=["B","KB","MB","GB"]; let i=0,n=b;
+  while(n>=1024&&i<u.length-1){n/=1024;i++;} return n.toFixed(n<10&&i?1:0)+" "+u[i]; }
+function debounce(fn,ms){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms)};}
+async function api(path, opts){
+  opts = opts || {};
+  if(opts.body && typeof opts.body==="object" && !(opts.body instanceof FormData)){
+    opts.headers = Object.assign({"Content-Type":"application/json"}, opts.headers||{});
+    opts.body = JSON.stringify(opts.body);
+  }
+  const r = await fetch(path, opts);
+  const ct = r.headers.get("content-type")||"";
+  let data = ct.includes("json") ? await r.json().catch(()=>({error:"bad JSON"})) : await r.text();
+  if(!r.ok) throw Object.assign(new Error(typeof data==="object"?(data.error||"request failed"):String(data).slice(0,300)),{status:r.status,data});
+  return data;
+}
+
+/* ------------------------------ account ------------------------------ */
+async function loadMe(){
+  try{
+    S.me = await api("/api/me");
+    $("userPill").textContent = (S.me.name || S.me.email) + (S.me.role==="admin" ? " · admin" : "");
+    $("adminLink").style.display = S.me.role==="admin" ? "inline-flex":"none";
+    renderQuota(S.me);
+    if(S.me.restore_autosave) toast("An autosaved version of your last document exists — open it to restore.");
+  }catch(e){ location.href="/login"; }
+}
+function renderQuota(me){
+  const q = me.quota, u = me.used;
+  $("quotaPill").textContent = "PDFs " + u + "/" + (q<0?"∞":q);
+  $("quotaPill").className = "pill" + ((q>=0 && u>=q)?" warn":"");
+}
+async function loadCaps(){
+  try{
+    S.caps = await api("/api/capabilities");
+    $("ocrEngine").textContent = S.caps.ocr ? ("engine: "+S.caps.ocr_engine) : "no OCR engine installed";
+    $("enEngine").textContent = "Inpainting: " + S.caps.inpaint_detail;
+    $("findEngine").textContent = "text layer" + (S.caps.ocr ? " + OCR" : "");
+    buildIconGrid(); buildEnhanceOps(); buildMore();
+  }catch(e){}
+}
+
+/* ------------------------------ open pdf ----------------------------- */
+$("btnOpen").onclick = ()=> $("fileInput").click();
+$("fileInput").onchange = e => { const f=e.target.files[0]; if(f) upload(f); e.target.value=""; };
+["dragover","dragenter"].forEach(ev => document.addEventListener(ev, e=>{
+  if(e.dataTransfer && Array.from(e.dataTransfer.types||[]).includes("Files")){ e.preventDefault(); $("drop").classList.add("on"); }}));
+["dragleave","drop"].forEach(ev => document.addEventListener(ev, e=>{
+  if(ev==="drop" && e.dataTransfer && e.dataTransfer.files.length){ e.preventDefault(); upload(e.dataTransfer.files[0]); }
+  $("drop").classList.remove("on"); }));
+document.addEventListener("paste", e=>{
+  const items = e.clipboardData && e.clipboardData.files;
+  if(items && items.length){ upload(items[0]); }
+});
+async function upload(file){
+  if(!/\.pdf$/i.test(file.name)){ toast("Only PDF files are supported","err"); return; }
+  busy(true, "Uploading "+file.name+" …");
+  try{
+    const fd = new FormData(); fd.append("file", file);
+    const info = await api("/api/upload", {method:"POST", body:fd});
+    toast("Opened "+info.name+" · "+info.pages+" pages"+(info.scanned_pages?(" · "+info.scanned_pages+" scanned-looking pages"):""), "ok");
+    busy(false);
+    openDoc(info);
+    loadMe();
+  }catch(e){ busy(false); toast(e.message,"err"); }
+}
+function openDoc(info){
+  S.id = info.id; S.name = info.name; S.pages = info.pages; S.page = 0;
+  $("docName").textContent = info.name.length>38 ? info.name.slice(0,36)+"…" : info.name;
+  $("pageCount").textContent = info.pages;
+  $("pageNum").max = info.pages;
+  $("sidePages").textContent = info.pages;
+  $("sideSize").textContent = fmtSize(info.size);
+  $("navRow").style.display = "flex";
+  $("tools").style.display = "block";
+  $("hint").style.display = "none";
+  $("stage").style.display = "block";
+  $("btnDl").disabled = false; $("btnSave").disabled = false;
+  setMode("view");
+  fitZoom();
+  loadLayers().then(()=>{ gotoPage(0); });
+}
+$("btnDl").onclick = ()=> { if(S.id) location.href = `/api/${S.id}/download`; };
+$("btnSave").onclick = async ()=>{
+  if(!S.id) return;
+  busy(true,"Saving…");
+  try{ const r = await api(`/api/${S.id}/save`,{method:"POST"}); setSaveState("saved"); busy(false);
+       toast("Saved ("+fmtSize(r.size)+")","ok"); }
+  catch(e){ busy(false); toast(e.message,"err"); }
+};
+
+/* ------------------------------- render ------------------------------ */
+function gotoPage(p){
+  if(!S.id) return;
+  S.page = Math.max(0, Math.min(S.pages-1, p|0));
+  $("pageNum").value = S.page+1;
+  $("ocrBar").style.width = "0%";
+  loadPage();
+}
+$("prev").onclick = ()=> gotoPage(S.page-1);
+$("next").onclick = ()=> gotoPage(S.page+1);
+$("pageNum").onchange = e => gotoPage((+e.target.value)-1);
+function setZoom(z, keepCentre){
+  const v = $("viewer");
+  const cx = (v.scrollLeft + v.clientWidth/2) / Math.max(1, S.zoom);
+  const cy = (v.scrollTop + v.clientHeight/2) / Math.max(1, S.zoom);
+  S.zoom = Math.min(6, Math.max(0.15, +z));
+  $("zoomLbl").textContent = Math.round(S.zoom*100)+"%";
+  loadPage().then(()=>{ if(keepCentre){ v.scrollLeft = cx*S.zoom - v.clientWidth/2;
+                                       v.scrollTop  = cy*S.zoom - v.clientHeight/2; } });
+}
+$("zoomIn").onclick = ()=> setZoom(S.zoom*1.25, true);
+$("zoomOut").onclick = ()=> setZoom(S.zoom/1.25, true);
+function fitZoom(){
+  const v = $("viewer");
+  const z = Math.min((v.clientWidth-26)/S.pw, (v.clientHeight-26)/S.ph);
+  setZoom(Math.max(0.15, z));
+}
+$("zoomFit").onclick = fitZoom;
+window.addEventListener("resize", debounce(()=>{ if(S.id && window.innerWidth<900) fitZoom(); }, 250));
+
+let renderToken = 0;
+async function loadPage(){
+  if(!S.id) return;
+  const token = ++renderToken;
+  const img = $("pageImg");
+  const url = `/api/${S.id}/page/${S.page}/render?zoom=${S.zoom.toFixed(3)}`;
+  await new Promise(res=>{ img.onload = res; img.onerror = res; img.src = url; });
+  if(token !== renderToken) return;
+  img.style.width = (S.pw*S.zoom)+"px";
+  img.style.height = (S.ph*S.zoom)+"px";
+  $("stage").style.width = (S.pw*S.zoom)+"px";
+  $("stage").style.height = (S.ph*S.zoom)+"px";
+  await loadLayers();
+  drawOverlay();
+  loadOcrStatus();
+}
+async function loadLayers(){
+  if(!S.id) return;
+  try{
+    S.layers = await api(`/api/${S.id}/page/${S.page}/layers`);
+    S.pw = S.layers.width; S.ph = S.layers.height;
+    const img = $("pageImg");
+    img.style.width = (S.pw*S.zoom)+"px"; img.style.height=(S.ph*S.zoom)+"px";
+    $("stage").style.width=(S.pw*S.zoom)+"px"; $("stage").style.height=(S.ph*S.zoom)+"px";
+    setSaveState(S.layers.dirty ? "unsaved" : "clean");
+    $("btnUndo").disabled = !S.layers.can_undo;
+    $("btnRedo").disabled = !S.layers.can_redo;
+    $("sideOcr").textContent = Object.keys(S.layers.ocr||{}).length || (S.layers.ocr_ready?1:0);
+  }catch(e){ toast(e.message,"err"); }
+}
+
+/* --------------------------- overlay & hits -------------------------- */
+function pt(v){ return v*S.zoom; }
+function drawOverlay(){
+  const o = $("ovl"); o.innerHTML = "";
+  if(!S.layers) return;
+  const showSpans = (S.mode==="edit"||S.mode==="box"||S.mode==="select");
+  const showOcr = (S.mode==="edit"||S.mode==="box") && S.layers.ocr_ready;
+  (S.layers.spans||[]).forEach((sp,i)=>{
+    const d = document.createElement("div"); d.className="sp";
+    d.style.left=pt(sp.bbox[0])+"px"; d.style.top=pt(sp.bbox[1])+"px";
+    d.style.width=pt(sp.bbox[2]-sp.bbox[0])+"px"; d.style.height=pt(sp.bbox[3]-sp.bbox[1])+"px";
+    d.dataset.i = i; d.dataset.kind="text";
+    if(!showSpans) d.style.pointerEvents="none";
+    o.appendChild(d);
+  });
+  (S.layers.ocr||[]).forEach((w,i)=>{
+    if(!w.text) return;
+    const d = document.createElement("div"); d.className="ow";
+    d.style.left=pt(w.bbox[0])+"px"; d.style.top=pt(w.bbox[1])+"px";
+    d.style.width=pt(w.bbox[2]-w.bbox[0])+"px"; d.style.height=pt(w.bbox[3]-w.bbox[1])+"px";
+    d.dataset.i=i; d.dataset.kind="ocr";
+    if(!showOcr) d.style.pointerEvents="none";
+    o.appendChild(d);
+  });
+  (S.layers.objects||[]).forEach(ob=>{
+    const r = ob.rect; const d=document.createElement("div"); d.className="objframe";
+    d.style.left=pt(r[0])+"px"; d.style.top=pt(r[1])+"px";
+    d.style.width=Math.max(6,pt(r[2]-r[0]))+"px"; d.style.height=Math.max(6,pt(r[3]-r[1]))+"px";
+    d.dataset.uid = ob.uid; d.dataset.kind = ob.kind;
+    if(S.mode==="move") d.style.pointerEvents="auto"; else d.style.pointerEvents="none";
+    o.appendChild(d);
+  });
+  (S.findHits||[]).forEach((h,i)=>{
+    if(h.page!==S.page) return;
+    const d=document.createElement("div"); d.className="found";
+    d.style.left=pt(h.rect[0]-1)+"px"; d.style.top=pt(h.rect[1]-1)+"px";
+    d.style.width=pt(h.rect[2]-h.rect[0]+2)+"px"; d.style.height=pt(h.rect[3]-h.rect[1]+2)+"px";
+    if(i===S.activeHit) d.classList.add("hl");
+    o.appendChild(d);
+  });
+  if(S.obj && S.mode==="move") drawHandles(S.obj);
+}
+
+/* ------------------------------- modes ------------------------------- */
+function setMode(m){
+  S.mode = m; S.sel.active=false; S.ink=[];
+  $$(".mode").forEach(b=> b.classList.toggle("active", b.dataset.mode===m));
+  $("modePill").textContent = "Mode: " + ({view:"view",edit:"edit text",box:"box select",
+      move:"move / adjust",select:"select"}[m]||m);
+  if(m!=="move"){ S.obj=null; }
+  if(m==="view") toast("View mode — drag the page to pan, pinch to zoom.");
+  drawOverlay();
+}
+$$(".mode").forEach(b=> b.onclick = ()=> setMode(b.dataset.mode));
+
+/* --------- selection + click handling on the overlay --------- */
+const ovl = $("ovl");
+function localPoint(ev){
+  const r = ovl.getBoundingClientRect();
+  const x = (ev.touches? ev.touches[0].clientX : ev.clientX) - r.left;
+  const y = (ev.touches? ev.touches[0].clientY : ev.clientY) - r.top;
+  return {x: x/S.zoom, y: y/S.zoom, cx:x, cy:y};
+}
+ovl.addEventListener("pointerdown", ev=>{
+  if(!S.id) return;
+  const p = localPoint(ev);
+  if(S.mode==="edit" || S.mode==="box" || S.mode==="move" || S.mode==="select"
+     || S.armed==="shape" || S.armed==="erase" || S.armed==="annot" || S.armed==="ink"){
+    ovl.setPointerCapture(ev.pointerId);
+    S.sel = {active:true, x0:p.x, y0:p.y, x1:p.x, y1:p.y, moved:false};
+    if(S.armed==="ink") S.ink=[[p.x,p.y]];
+    if(S.armed==="shape" && S.shapeKind==="ink") S.ink=[[p.x,p.y]];
+    if(S.mode==="move"){ pickObject(p); }
+    ev.preventDefault();
+  }
+});
+ovl.addEventListener("pointermove", ev=>{
+  if(!S.sel.active) return;
+  const p = localPoint(ev);
+  S.sel.x1=p.x; S.sel.y1=p.y;
+  if(Math.abs(p.x-S.sel.x0)>3 || Math.abs(p.y-S.sel.y0)>3) S.sel.moved = true;
+  if(S.armed==="ink" || (S.armed==="shape" && S.shapeKind==="ink")){ S.ink.push([p.x,p.y]); }
+  drawSelection();
+  if(S.mode==="move" && S.drag) doDrag(p);
+});
+ovl.addEventListener("pointerup", async ev=>{
+  if(!S.sel.active) return;
+  S.sel.active=false;
+  const sel = S.sel; clearSelection();
+  const rect = normRect(sel);
+  const w = rect[2]-rect[0], h = rect[3]-rect[1];
+  if(S.armed==="erase"){ await doErase(rect); return; }
+  if(S.armed==="annot"){ await doAnnotate(rect, sel); return; }
+  if(S.armed==="shape"){ await doShape(rect, sel); return; }
+  if(S.armed==="ink" || (S.armed==="shape" && S.shapeKind==="ink")){
+    if(S.ink.length>1){ await api(`/api/${S.id}/ink`,{method:"POST",body:{page:S.page,strokes:[S.ink],
+      color:$("shColor").value, width:+$("shWidth").value, opacity:+$("shOpacity").value}}).catch(e=>toast(e.message,"err"));
+      await refresh(); } else { toast("Drag to draw"); }
+    S.ink=[]; return; }
+  if(S.mode==="move" && !sel.moved){ pickObject({x:rect[0],y:rect[1]}); return; }
+  if(S.mode==="move"){ S.drag=null; return; }
+  if(S.mode==="view"){ return; }
+  if(!sel.moved){                       // ---- single click → edit the word/line
+    await clickEdit(normRect({x0:sel.x0,y0:sel.y0,x1:sel.x0+1,y1:sel.y0+1}));
+    return;
+  }
+  if(w<3 || h<3) return;
+  window.__lastBox = rect;
+  if(S.mode==="box"){ openTextModal({rect, mode:"region"}); }
+});
+function normRect(s){
+  const x0=Math.min(s.x0,s.x1), x1=Math.max(s.x0,s.x1), y0=Math.min(s.y0,s.y1), y1=Math.max(s.y0,s.y1);
+  return [x0,y0,x1,y1].map(v=>Math.max(0,Math.round(v*100)/100));
+}
+function drawSelection(){
+  clearSelection();
+  const o=$("ovl"); const s=S.sel; const d=document.createElement("div"); d.className="sel"; d.id="selLive";
+  d.style.left = Math.min(s.x0,s.x1)*S.zoom+"px"; d.style.top = Math.min(s.y0,s.y1)*S.zoom+"px";
+  d.style.width = Math.abs(s.x1-s.x0)*S.zoom+"px"; d.style.height=Math.abs(s.y1-s.y0)*S.zoom+"px";
+  o.appendChild(d);
+}
+function clearSelection(){ const e=$("selLive"); if(e) e.remove(); }
+
+async function clickEdit(rect){
+  const [x0,y0,x1,y1] = rect;
+  const layers = S.layers;
+  let target=null, kind="text";
+  for(const sp of (layers.spans||[])){
+    const b=sp.bbox;
+    if(x0>=b[0]-HIT_PAD && x0<=b[2]+HIT_PAD && y0>=b[1]-HIT_PAD && y0<=b[3]+HIT_PAD){ target=sp; break; }
+  }
+  if(!target && layers.ocr_ready){
+    for(const w of (layers.ocr||[])){
+      const b=w.bbox;
+      if(x0>=b[0]-2 && x0<=b[2]+2 && y0>=b[1]-2 && y0<=b[3]+2){ target=w; kind="ocr"; break; }
+    }
+  }
+  if(!target){
+    // nothing under the cursor: offer to add text there
+    openTextModal({point:{x:x0,y:y0+12}, mode:"point", guess:true});
+    return;
+  }
+  if(kind==="ocr"){
+    openTextModal({rect:target.bbox, mode:"ocr", text:target.text,
+                   size:Math.round((target.bbox[3]-target.bbox[1])*0.78)});
+  }else{
+    openTextModal({rect:target.bbox, mode:"span", text:target.text,
+                   size:+target.size.toFixed(1), font:fontFam(target.font),
+                   bold:!!(target.flags&16), italic:!!(target.flags&2),
+                   color:rgbToHex(target.color)});
+  }
+}
+function fontFam(f){ f=(f||"").toLowerCase();
+  if(f.includes("courier")||f.includes("mono")) return "cour";
+  if(f.includes("times")||f.includes("serif")||f.includes("roman")) return "tiro";
+  return "helv"; }
+function rgbToHex(c){ if(Array.isArray(c)) return "#"+c.slice(0,3).map(v=>Math.round(v*255).toString(16).padStart(2,"0")).join("");
+  const n=(c|0); return "#"+(n>>>0).toString(16).padStart(6,"0").slice(-6); }
+
+/* --------------------------- text modal ----------------------------- */
+let modalCtx = null;
+function openModal(id){ $(id).classList.add("open"); }
+function closeModal(id){ $(id).classList.remove("open"); }
+$$("[data-close]").forEach(b=> b.onclick = ()=> b.closest(".modal").classList.remove("open"));
+$$(".modal").forEach(m=> m.addEventListener("click", e=>{ if(e.target===m) m.classList.remove("open"); }));
+
+function openTextModal(ctx){
+  modalCtx = ctx;
+  $("textTitle").textContent = ctx.mode==="region" ? "Replace block (multi-line)"
+      : ctx.mode==="ocr" ? "Edit scanned text (OCR)" : ctx.mode==="point" ? "Add text here" : "Edit text";
+  $("tBody").value = ctx.text || "";
+  $("tSize").value = ctx.size || 12;
+  $("tColor").value = ctx.color || "#000000";
+  $("tFont").value = ctx.font || "";
+  $("tScale").value = 1;
+  $("tB").classList.toggle("active", !!ctx.bold);
+  $("tI").classList.toggle("active", !!ctx.italic);
+  $("tU").classList.remove("active");
+  $("tHint").textContent = ctx.mode==="region" ? "The whole selected area is cleared and re-typed."
+      : ctx.mode==="ocr" ? "Scan style is auto-detected; change it if needed."
+      : ctx.guess ? "Nothing was under the cursor — this will add new text." : "";
+  openModal("mText");
+  setTimeout(()=>{ $("tBody").focus(); $("tBody").select(); },60);
+}
+["tB","tI","tU"].forEach(id => $(id).onclick = ()=> $(id).classList.toggle("active"));
+$("tOk").onclick = async ()=>{
+  const ctx = modalCtx; if(!ctx) return;
+  const text = $("tBody").value;
+  const style = { size:+$("tSize").value||undefined, font:$("tFont").value||undefined,
+                  bold:$("tB").classList.contains("active"), italic:$("tI").classList.contains("active"),
+                  underline:$("tU").classList.contains("active"), color:$("tColor").value,
+                  size_scale:+$("tScale").value||1 };
+  closeModal("mText");
+  busy(true,"Applying…");
+  try{
+    if(ctx.mode==="region"){
+      await api(`/api/${S.id}/replace_region`,{method:"POST",body:{page:S.page, rect:ctx.rect, text, ...style}});
+    } else if(ctx.mode==="span"){
+      await api(`/api/${S.id}/edit_span`,{method:"POST",body:{page:S.page, bbox:ctx.rect, text, kind:"text", ...style}});
+    } else if(ctx.mode==="ocr"){
+      await api(`/api/${S.id}/edit_span`,{method:"POST",body:{page:S.page, bbox:ctx.rect, text, kind:"ocr", ...style}});
+    } else {
+      const p = ctx.point;
+      await api(`/api/${S.id}/add_text`,{method:"POST",body:{page:S.page, x:p.x, y:p.y, text, ...style}});
+    }
+    await refresh(); toast("Done","ok");
+  }catch(e){ toast(e.message,"err"); }
+  busy(false);
+};
+
+/* --------------------------- icons / shapes -------------------------- */
+function buildIconGrid(){
+  const g = $("iconGrid"); g.innerHTML="";
+  const shapes = (S.caps&&S.caps.icon_shapes)||{}, labels = (S.caps&&S.caps.icons)||{};
+  Object.keys(labels).forEach(name=>{
+    const b=document.createElement("button"); b.dataset.name=name;
+    b.innerHTML = iconSVG(name, shapes[name]) + "<span>"+esc(labels[name])+"</span>";
+    b.onclick = ()=>{ S.icon=name; $$("#iconGrid button").forEach(x=>x.classList.remove("sel")); b.classList.add("sel"); };
+    g.appendChild(b);
+  });
+  const first = g.querySelector("button"); if(first){ first.classList.add("sel"); S.icon = first.dataset.name; }
+}
+function iconSVG(name, prims){
+  let inner="";
+  (prims||[]).forEach(([kind,params,filled])=>{
+    if(kind==="poly"){
+      const pts = params.map(p=> (p[0]*24).toFixed(1)+","+(p[1]*24).toFixed(1)).join(" ");
+      inner += `<polyline points="${pts}" ${filled?'fill="currentColor"':''} />`;
+    } else if(kind==="ellipse"){
+      const [cx,cy,rx,ry]=params;
+      inner += `<ellipse cx="${cx*24}" cy="${cy*24}" rx="${rx*24}" ry="${ry*24}" ${filled?'fill="currentColor"':''}/>`;
+    } else if(kind==="rect"){
+      const [x,y,w,h]=params;
+      inner += `<rect x="${x*24}" y="${y*24}" width="${w*24}" height="${h*24}" ${filled?'fill="currentColor"':''}/>`;
+    }
+  });
+  return `<svg viewBox="0 0 24 24">${inner}</svg>`;
+}
+$("btnIcons").onclick = ()=> openModal("mIcons");
+$("btnAddText").onclick = ()=> openTextModal({mode:"point", guess:true,
+      point:{x:S.pw/2-120, y:80}});
+$("iPlace").onclick = async ()=>{
+  const size = +$("iSize").value||36;
+  const cx = S.pw/2 - size/2, cy = S.ph/2 - size/2;
+  const rect = [cx, cy, cx+size, cy+size];
+  closeModal("mIcons"); busy(true,"Adding icon…");
+  try{
+    await api(`/api/${S.id}/add_icon`,{method:"POST",body:{page:S.page, rect, icon:S.icon,
+      color:$("iColor").value, fill:$("iFilled").checked?$("iColor").value:null,
+      width:+$("iWidth").value, rotate:+$("iRot").value}});
+    await refresh(); setMode("move"); toast("Icon added — drag it into place","ok");
+  }catch(e){ toast(e.message,"err"); }
+  busy(false);
+};
+$("btnImage").onclick = ()=> openModal("mImage");
+$("imgOk").onclick = async ()=>{
+  const f = $("imgFile").files[0];
+  if(!f){ toast("Choose an image file","err"); return; }
+  const w=+$("imgW").value||150, h=+$("imgH").value||120;
+  const rect = [S.pw/2-w/2, S.ph/2-h/2, S.pw/2+w/2, S.ph/2+h/2];
+  const fd = new FormData(); fd.append("file", f); fd.append("page", S.page);
+  fd.append("rect", JSON.stringify(rect)); fd.append("rotate", $("imgRot").value);
+  fd.append("keep", $("imgKeep").checked?"1":"0");
+  closeModal("mImage"); busy(true,"Inserting image…");
+  try{ await api(`/api/${S.id}/add_image`,{method:"POST", body:fd}); await refresh(); toast("Image inserted","ok"); }
+  catch(e){ toast(e.message,"err"); }
+  busy(false);
+};
+$("btnStamp").onclick = ()=>{
+  const presets = ["APPROVED","PAID","DRAFT","CONFIDENTIAL","REJECTED","CANCELLED","RECEIVED","ORIGINAL"];
+  const row = $("stPresets"); row.innerHTML="";
+  presets.forEach(p=>{ const b=document.createElement("button"); b.textContent=p; b.className="small";
+    b.onclick = ()=> $("stText").value = p; row.appendChild(b); });
+  openModal("mStamp");
+};
+$("stOk").onclick = async ()=>{
+  const w=+$("stW").value||150, h=+$("stH").value||46;
+  const rect=[S.pw/2-w/2, S.ph/2-h/2, S.pw/2+w/2, S.ph/2+h/2];
+  closeModal("mStamp"); busy(true,"Stamping…");
+  try{ await api(`/api/${S.id}/add_stamp`,{method:"POST",body:{page:S.page, rect, text:$("stText").value,
+        color:$("stColor").value, width:+$("stWidth").value, rotate:+$("stRot").value}});
+       await refresh(); toast("Stamp placed","ok"); }
+  catch(e){ toast(e.message,"err"); }
+  busy(false);
+};
+$("btnShape").onclick = ()=>{ S.shapeKind="rect"; $$("#shapeTabs button").forEach((b,i)=>b.classList.toggle("on", i===0)); openModal("mShape"); };
+$$("#shapeTabs button").forEach(b=> b.onclick = ()=>{
+  S.shapeKind = b.dataset.shape; $$("#shapeTabs button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+  $("shapeHint").textContent = S.shapeKind==="ink" ? "Draw with mouse/finger — lift to finish."
+    : "Drag from corner to corner on the page."; });
+$("shArm").onclick = ()=>{ S.armed = (S.shapeKind==="ink")?"ink":"shape"; closeModal("mShape");
+  toast("Drawing armed — drag on the page"); };
+$("btnInk").onclick = ()=>{ S.shapeKind="ink"; S.armed="ink"; openModal("mShape"); };
+async function doShape(rect, sel){
+  const w=rect[2]-rect[0], h=rect[3]-rect[1];
+  const kind = S.shapeKind||"rect";
+  busy(true,"Drawing…");
+  try{
+    if(kind==="line" || kind==="arrow"){
+      await api(`/api/${S.id}/shape`,{method:"POST",body:{page:S.page, kind,
+        p1:[rect[0],rect[1]], p2:[rect[2],rect[3]], color:$("shColor").value,
+        width:+$("shWidth").value, opacity:+$("shOpacity").value}});
+    } else if(kind==="rect"||kind==="ellipse"){
+      await api(`/api/${S.id}/shape`,{method:"POST",body:{page:S.page, kind, rect,
+        color:$("shColor").value, fill:$("shUseFill").checked?$("shFill").value:null,
+        width:+$("shWidth").value, opacity:+$("shOpacity").value}});
+    }
+    await refresh();
+  }catch(e){ toast(e.message,"err"); }
+  busy(false);
+}
+$("btnAnnot").onclick = ()=> openModal("mAnnot");
+$$("#anTabs button").forEach(b=> b.onclick = ()=>{
+  $$("#anTabs button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+  S.annotKind = b.dataset.an;
+  $("anTextWrap").style.display = (S.annotKind==="freetext"||S.annotKind==="note")?"inline-flex":"none";
+  $("anHint").textContent = S.annotKind==="note" ? "Click a spot to drop the note."
+    : (S.annotKind==="freetext" ? "Drag an area, then type the text."
+    : "Drag over text to mark it (or select text first).");
+});
+$("anArm").onclick = ()=>{ S.armed="annot"; S.annotKind = S.annotKind||"highlight"; closeModal("mAnnot");
+  toast("Marking armed — drag over the text"); };
+async function doAnnotate(rect, sel){
+  const kind = S.annotKind||"highlight";
+  const text = ($("anText")&&$("anText").value)||"";
+  busy(true,"Annotating…");
+  try{
+    if(kind==="note"){
+      await api(`/api/${S.id}/annotate`,{method:"POST",body:{page:S.page, kind, x:rect[0], y:rect[1], text,
+        color:$("anColor").value}});
+    } else if(kind==="freetext"){
+      await api(`/api/${S.id}/annotate`,{method:"POST",body:{page:S.page, kind, rect, text,
+        color:$("anColor").value, opacity:+$("anOpacity").value}});
+    } else {
+      await api(`/api/${S.id}/annotate`,{method:"POST",body:{page:S.page, kind, rects:[rect],
+        color:$("anColor").value, opacity:+$("anOpacity").value}});
+    }
+    await refresh();
+  }catch(e){ toast(e.message,"err"); }
+  busy(false);
+}
+$("btnErase").onclick = ()=> openModal("mErase");
+$$("#erTabs button").forEach(b=> b.onclick = ()=>{
+  $$("#erTabs button").forEach(x=>x.classList.remove("on")); b.classList.add("on"); S.eraseKind=b.dataset.er;
+  $("erHint").textContent = {
+    white:"Paints the page background over the area (safe).",
+    inpaint:"Reconstructs the background — removes objects, signatures, stamps.",
+    text:"Removes the text layer and any OCR text inside the area.",
+    image:"Removes images inside the area.",
+    remove:"Hard redaction: text, images and (optionally) vector art.",
+    black:"Classic opaque black box."}[b.dataset.er];
+});
+$("erArm").onclick = ()=>{ S.armed="erase"; S.eraseKind = S.eraseKind||"white"; closeModal("mErase");
+  toast("Erase armed — drag over the area to clear"); };
+async function doErase(rect){
+  busy(true, S.eraseKind==="inpaint"?"Inpainting…":"Erasing…");
+  try{
+    const r = await api(`/api/${S.id}/erase`,{method:"POST",body:{page:S.page, mode:S.eraseKind||"white",
+      rect, line_art:$("erLineArt").checked, color: S.eraseKind==="white"?$("erColor").value:null}});
+    await refresh(); toast("Erased ("+esc(r.mode||"")+")","ok");
+  }catch(e){ toast(e.message,"err"); }
+  busy(false);
+}
+
+/* --------------------------- move & adjust --------------------------- */
+function pickObject(p){
+  let best=null, bestA=1e9;
+  const hits=[];
+  (S.layers.objects||[]).forEach(o=>{ const r=o.rect; hits.push({uid:o.uid, kind:o.kind, rect:r}); });
+  (S.layers.spans||[]).forEach((sp,i)=> hits.push({kind:"textspan", rect:sp.bbox, text:sp.text, i}));
+  hits.forEach(h=>{
+    const r=h.rect;
+    if(p.x>=r[0]-3 && p.x<=r[2]+3 && p.y>=r[1]-3 && p.y<=r[3]+3){
+      const a=(r[2]-r[0])*(r[3]-r[1]);
+      if(a<bestA){ bestA=a; best=h; }
+    }
+  });
+  if(!best){ S.obj=null; drawOverlay(); return; }
+  best.start = {x:p.x, y:p.y};
+  S.obj = best; drawOverlay();
+  S.drag = {obj:best, sx:p.x, sy:p.y, rect:[...best.rect], handle:null};
+  toast("Selected: "+best.kind+" — drag to move, handles to resize");
+}
+function drawHandles(o){
+  const o_ = $("ovl"); const r=o.rect;
+  const mk=(x,y,cls)=> { const d=document.createElement("div"); d.className="handle "+cls;
+    d.style.left=(pt(x)-8)+"px"; d.style.top=(pt(y)-8)+"px"; d.dataset.h=cls==="mv"?"mv":(x< (r[0]+r[2])/2?"w":"e");
+    d.dataset.hx=x; d.dataset.hy=y; d.dataset.hkind = cls;
+    d.addEventListener("pointerdown", ev=>{ ev.stopPropagation();
+      S.drag = {obj:o, sx:null, sy:null, rect:[...r], handle:(x<(r[0]+r[2])/2?"w":"e"),
+                keepAspect: !ev.shiftKey};
+      $("ovl").setPointerCapture?.(ev.pointerId);
+      o_.dataset.dragging="1";
+    });
+    o_.appendChild(d); };
+  mk((r[0]+r[2])/2, (r[1]+r[3])/2, "mv");
+  mk(r[0], r[1], "h"); mk(r[2], r[3], "h");
+}
+async function doDrag(p){
+  const d = S.drag; if(!d) return;
+  const dx = p.x - (d.sx ?? p.x), dy = p.y - (d.sy ?? p.y);
+  if(d.handle){
+    const r=[...d.rect];
+    const ex = document.createElement("div");
+    if(d.handle==="e"){ r[2] = Math.max(r[0]+6, p.x); }
+    else { r[0] = Math.min(r[2]-6, p.x); }
+    d.newRect = r;
+    moveHandlesPreview(r);
+    return;
+  }
+  const nr = [d.rect[0]+dx, d.rect[1]+dy, d.rect[2]+dx, d.rect[3]+dy];
+  d.newRect = nr; moveHandlesPreview(nr);
+}
+function moveHandlesPreview(r){
+  const o=$("ovl"); let f=o.querySelector(".objframe.tmp");
+  if(!f){ f=document.createElement("div"); f.className="objframe tmp selobj"; o.appendChild(f); }
+  f.style.left=pt(r[0])+"px"; f.style.top=pt(r[1])+"px";
+  f.style.width=pt(r[2]-r[0])+"px"; f.style.height=pt(r[3]-r[1])+"px";
+}
+document.addEventListener("pointerup", async ev=>{
+  if(S.mode!=="move" || !S.drag) return;
+  const d = S.drag; S.drag=null;
+  const tgt = d.newRect; const tmp = $("ovl").querySelector(".objframe.tmp"); if(tmp) tmp.remove();
+  if(!tgt) { d.newRect=null; return; }
+  const moved = Math.abs(tgt[0]-d.rect[0])+Math.abs(tgt[1]-d.rect[1])+Math.abs(tgt[2]-d.rect[2])+Math.abs(tgt[3]-d.rect[3]);
+  if(moved < 1) return;
+  busy(true,"Moving…");
+  try{
+    const o = d.obj;
+    if(o.kind==="textspan"){
+      await api(`/api/${S.id}/move`,{method:"POST",body:{page:S.page, kind:"text", bbox:o.rect,
+        rect:tgt, dx:tgt[0]-o.rect[0], dy:tgt[1]-o.rect[1]}});
+    } else {
+      await api(`/api/${S.id}/move`,{method:"POST",body:{page:S.page, uid:o.uid, rect:tgt,
+        dx:tgt[0]-o.rect[0], dy:tgt[1]-o.rect[1]}});
+    }
+    await refresh();
+  }catch(e){ toast(e.message,"err"); }
+  busy(false);
+});
+
+/* ------------------------------ refresh ------------------------------ */
+async function refresh(){
+  await loadLayers();
+  await loadPageImgOnly();
+  drawOverlay();
+}
+async function loadPageImgOnly(){
+  const img=$("pageImg");
+  await new Promise(res=>{ img.onload=res; img.onerror=res;
+    img.src = `/api/${S.id}/page/${S.page}/render?zoom=${S.zoom.toFixed(3)}&t=${Date.now()}`; });
+  img.style.width=(S.pw*S.zoom)+"px"; img.style.height=(S.ph*S.zoom)+"px";
+  $("stage").style.width=(S.pw*S.zoom)+"px"; $("stage").style.height=(S.ph*S.zoom)+"px";
+}
+function setSaveState(s){
+  const p=$("saveState"); p.textContent = s;
+  p.className = "pill" + (s==="unsaved"?" warn":"");
+}
+
+/* ---------------------------- find & replace ------------------------- */
+$("btnSearch").onclick = ()=>{ openModal("mFind"); setTimeout(()=>$("fFind").focus(),50); };
+$("fScope").onchange = e => { $("fPages").style.display = e.target.value==="range" ? "inline-block":"none"; };
+function findBody(extra){
+  return Object.assign({
+    find:$("fFind").value, replace:$("fRepl").value,
+    case:$("fCase").checked, whole:$("fWhole").checked, regex:$("fRegex").checked,
+    dehyphenate:$("fDehy").checked, linebreak:$("fPrev").checked,
+    text:$("fText").checked, ocr:$("fOcr").checked,
+    mode:$("fMode").value, size_scale:+$("fScale").value||1,
+    case_preserve:$("fCaseKeep").checked, inpaint:$("fInpaint").checked,
+  }, extra||{});
+}
+$("fRun").onclick = async ()=>{
+  const q = $("fFind").value;
+  if(!q.trim()){ toast("Type something to find","err"); return; }
+  busy(true,"Searching…");
+  try{
+    const params = new URLSearchParams({q, case:$("fCase").checked?"1":"0", whole:$("fWhole").checked?"1":"0",
+      regex:$("fRegex").checked?"1":"0", ocr:$("fOcr").checked?"1":"0", text:$("fText").checked?"1":"0",
+      dehyphenate:$("fDehy").checked?"1":"0", linebreak:$("fPrev").checked?"1":"0"});
+    const r = await api(`/api/${S.id}/search?`+params.toString());
+    S.findHits = r.results; S.activeHit = -1;
+    renderResults(r);
+    drawOverlay(); busy(false);
+    if(r.count) { jumpToHit(0); toast(r.count+" match"+(r.count>1?"es":"")+(r.truncated?" (truncated)":"")); }
+    else toast("No matches found","err");
+  }catch(e){ busy(false); toast(e.message,"err"); }
+};
+function renderResults(r){
+  const ul = $("results"); ul.innerHTML="";
+  $("sideMeta").innerHTML = `<b>${r.count}</b> match${r.count===1?"":"es"} for “${esc(r.query)}”` +
+    (r.truncated? " <span class='muted'>(truncated)</span>":"");
+  r.results.forEach((h,i)=>{
+    const li=document.createElement("li");
+    li.innerHTML = `<span class="pg">p${h.page+1}</span>`+esc(h.text||"")+
+      `<span class="kind ${h.kind}">${h.kind}</span><span class="ctx">${esc(h.context||"")}</span>`;
+    li.onclick = ()=> jumpToHit(i);
+    if(h.kind==="ocr") li.dataset.ocr="1";
+    ul.appendChild(li);
+  });
+  $("side").classList.add("open");
+}
+async function jumpToHit(i){
+  const h = S.findHits[i]; if(!h) return;
+  S.activeHit = i;
+  if(h.page!==S.page) await gotoPage(h.page);
+  drawOverlay();
+  const v=$("viewer"); const r=h.rect;
+  v.scrollTo({ left: Math.max(0, pt(r[0]) - v.clientWidth/2), top: Math.max(0, pt(r[1]) - v.clientHeight/2), behavior:"smooth" });
+}
+$("fReplAll").onclick = ()=> runReplace("all");
+$("fReplPage").onclick = ()=> runReplace("page");
+async function runReplace(scopeOverride){
+  const scope = scopeOverride || $("fScope").value;
+  const f = findBody({scope, page:S.page, pages:$("fPages").value});
+  if(!f.find.trim()){ toast("Type what to find","err"); return; }
+  const useJob = (scope === "all" || scope === "range") && S.pages > 3;   // big jobs: progress bar
+  const skip = {};
+  try{
+    if(useJob){
+      const r = await api(`/api/${S.id}/replace`,{method:"POST",body:Object.assign(f,{skip, async:true})});
+      await watchJob(r.job, "Replace", async (st)=>{
+        const res = st.result || {};
+        $("fLog").innerHTML = `<b>${res.replaced||0}</b> replaced (${res.text_hits||0} text, `+
+          `${res.ocr_hits||0} OCR) on <b>${res.pages_touched||0}</b> page(s).` +
+          (res.warnings||[]).map(w=>"<br>⚠ "+esc(w)).join("");
+        await refresh();
+      });
+      return;
+    }
+    busy(true, scope==="page"?"Replacing in page…":"Replacing…");
+    const r = await api(`/api/${S.id}/replace`,{method:"POST",body:Object.assign(f,{skip})});
+    $("fLog").innerHTML = `<b>${r.replaced}</b> replaced (${r.text_hits} text, ${r.ocr_hits} OCR) on `+
+      `<b>${r.pages_touched}</b> page(s).` + (r.warnings||[]).map(w=>"<br>⚠ "+esc(w)).join("");
+    await refresh();
+    if(r.replaced) toast(r.replaced+" replacement(s) made — press Save / Download to keep them.","ok");
+    else toast("Nothing matched in the selected scope","err");
+  }catch(e){ toast(e.message,"err"); }
+  busy(false);
+}
+
+/* ------------------------------- OCR -------------------------------- */
+function fillOcrPickers(){
+  const langs = (S.caps && S.caps.ocr_langs) || [];
+  const sel = $("ocrLang");
+  if(sel.dataset.filled) return;
+  const groups = {auto:[], latin:[], devanagari:[], other:[]};
+  langs.forEach(l=>{
+    const g = l.script==="devanagari" ? "devanagari" : (l.script==="latin" ? "latin" : "other");
+    (groups[g] = groups[g] || []).push(l);
+  });
+  const add = (label, items) => {
+    if(!items || !items.length) return;
+    const og = document.createElement("optgroup"); og.label = label;
+    items.forEach(l=>{
+      const o = document.createElement("option");
+      o.value = l.code; o.textContent = l.label + (l.ok?"":" — no pack installed");
+      o.disabled = !l.ok; og.appendChild(o);
+    });
+    sel.appendChild(og);
+  };
+  const ms = document.createElement("optgroup"); ms.label = "Multi-script";
+  [["auto","Auto — हिन्दी + English (best)"], ["hi+en","हिन्दी + English"],
+   ["en+hi","English + हिन्दी"]].forEach(([v,t])=>{
+    const o=document.createElement("option"); o.value=v; o.textContent=t; ms.appendChild(o);
+  });
+  sel.appendChild(ms);
+  add("Devanagari", groups.devanagari);
+  add("Latin", groups.latin);
+  add("Other scripts", groups.other);
+  const be = $("ocrBackend"), cb = (S.caps && S.caps.ocr_backends) || [];
+  be.innerHTML = `<option value="auto" selected>Auto (best for the language)</option>`;
+  cb.forEach(b=>{
+    const o = document.createElement("option"); o.value = b.id; o.textContent = b.label;
+    be.appendChild(o);
+  });
+  sel.dataset.filled = "1";
+  const hint = $("ocrLangHint");
+  const hi = langs.find(l=>l.code==="hi");
+  hint.innerHTML = hi ? (hi.ok
+      ? "Hindi is available (" + esc(hi.tess||"") + " pack)"
+      : "Hindi needs the <code>hin</code> Tesseract language pack or the bundled Devanagari model") : "";
+}
+$("btnOcr").onclick = ()=>{ fillOcrPickers(); openModal("mOcr"); loadOcrStatus(); };
+$("ocrGo").onclick = async ()=>{
+  const pages = $("ocrPages").value.trim();
+  const force = $("ocrForce").checked;
+  const onlyNeeded = $("ocrOnlyNeeded").checked;
+  closeModal("mOcr");
+  busy(true,"Starting OCR…");
+  try{
+    const r = await api(`/api/${S.id}/ocr/start`,{method:"POST",
+      body:{pages: pages || (onlyNeeded? "" : ""), force,
+            lang: $("ocrLang").value, backend: $("ocrBackend").value,
+            merge: $("ocrMerge").checked}});
+    if(!r.queued && !r.job){ toast(r.message||"Nothing to OCR"); busy(false); return; }
+    watchJob(r.job, "OCR", ()=>{ loadOcrStatus(); refresh(); });
+    $("ocrMsg").textContent = "OCR running on "+r.queued+" page(s) with "+esc(r.engine);
+  }catch(e){ busy(false); toast(e.message,"err"); }
+};
+$("ocrView").onclick = async ()=>{
+  const box = $("ocrText"); box.style.display = "block"; box.textContent = "Loading…";
+  try{ const r = await api(`/api/${S.id}/ocr/text/${S.page}`);
+    const d = (r.detail||[]).map(l=>`[${l.script||"?"}]  ${l.text}`).join("\n");
+    box.textContent = `page ${S.page+1} · ${r.words} words · ${r.lines} lines · lang ${r.lang}\n\n` + d;
+  }catch(e){ box.textContent = e.message; }
+};
+$("ocrPageBtn").onclick = async ()=>{
+  closeModal("mOcr"); busy(true,"OCR on this page…");
+  try{ const r = await api(`/api/${S.id}/ocr/page/${S.page}`,{method:"POST",
+      body:{lang: $("ocrLang").value, backend: $("ocrBackend").value,
+            merge: $("ocrMerge").checked}});
+    toast("Recognised "+r.words+" words ("+r.lines+" lines: "+((r.scripts||[]).join(", ")||"—")+") on page "+(S.page+1),"ok");
+    await refresh(); }
+  catch(e){ toast(e.message,"err"); }
+  busy(false);
+};
+async function loadOcrStatus(){
+  if(!S.id) return;
+  try{ const st = await api(`/api/${S.id}/ocr/status`);
+    $("ocrBar").style.width = st.total? Math.round(st.done*100/st.total)+"%":"0%";
+    if(st.running) $("ocrMsg").textContent = `OCR running… ${st.done}/${st.total}`;
+    else if(st.error) $("ocrMsg").textContent = "OCR error: "+st.error.slice(0,200);
+    else if(st.done_pages){
+      const lg = st.lang && st.lang!=="auto" ? " · lang "+esc(String(st.lang)) : "";
+      $("ocrMsg").textContent = st.done_pages+" page(s) OCR'd · "+(st.words||0)+" words · "+st.engine+lg;
+    }
+    $("sideOcr").textContent = st.done_pages;
+  }catch(e){}
+}
+
+/* ------------------------------ jobs -------------------------------- */
+async function watchJob(jobId, label, onDone){
+  if(!jobId) return;
+  S.busyJob = jobId;
+  $("busyCancel").style.display = "inline-flex";
+  $("busyCancel").onclick = ()=> api(`/api/jobs/${jobId}/cancel`,{method:"POST"}).catch(()=>{});
+  busy(true, label+" …");
+  let fails=0;
+  while(true){
+    let st;
+    try{ st = await api(`/api/jobs/${jobId}`); }
+    catch(e){ if(++fails>4){ break; } await new Promise(r=>setTimeout(r,1200)); continue; }
+    busy(true, `${label} ${st.done}/${st.total} ${st.message||""}`, st.percent);
+    if(st.state==="done"){ busy(false); $("busyCancel").style.display="none";
+      toast(label+" finished ("+st.elapsed+"s)","ok"); onDone && onDone(st); return st; }
+    if(st.state!=="running"){ busy(false); $("busyCancel").style.display="none";
+      toast(label+" "+(st.state||"stopped")+(st.error?": "+st.error.slice(0,200):""),"err"); return st; }
+    await new Promise(r=>setTimeout(r,700));
+  }
+  busy(false); $("busyCancel").style.display="none";
+}
+
+/* --------------------------- page operations ------------------------ */
+$("btnPageOps").onclick = ()=> openModal("mPageOps");
+async function pageOp(op, extra){
+  busy(true, "Applying "+op+"…");
+  try{
+    const r = await api(`/api/${S.id}/page_op`,{method:"POST",body:Object.assign({page:S.page, op}, extra||{})});
+    S.pages = r.pages || S.pages;
+    $("pageCount").textContent = S.pages; $("sidePages").textContent = S.pages; $("pageNum").max = S.pages;
+    await refresh(); toast(op+" done","ok");
+  }catch(e){ toast(e.message,"err"); }
+  busy(false);
+}
+$("poRotL").onclick = ()=> pageOp("rotate",{angle:-90, pages:$("poPages").value||String(S.page+1)});
+$("poRotR").onclick = ()=> pageOp("rotate",{angle:90, pages:$("poPages").value||String(S.page+1)});
+$("poDup").onclick = ()=> pageOp("duplicate",{after:true});
+$("poBlank").onclick = ()=> pageOp("insert_blank",{after:true});
+$("poDel").onclick = ()=>{ if(confirm("Delete page "+(S.page+1)+"?")) pageOp("delete",{pages:$("poPages").value||String(S.page+1)}); };
+$("poMoveBtn").onclick = ()=> pageOp("move",{target:(+$("poMove").value||1)-1});
+$("poCrop").onclick = ()=>{
+  if(!window.__lastBox){ toast("Draw a box in Box mode first, then press Crop","err"); return; }
+  pageOp("crop",{rect:window.__lastBox, pages:$("poPages").value||String(S.page+1)});
+};
+$("poCropReset").onclick = ()=> pageOp("crop_reset",{});
+$("poWMBtn").onclick = ()=> pageOp("watermark",{text:$("poWM").value||"DRAFT", pages:$("poPages").value, opacity:0.16, size:52});
+$("poNumBtn").onclick = ()=> pageOp("page_numbers",{pages:$("poPages").value, position:"bottom-center", format:"{n} / {total}"});
+$("poMerge").onclick = async ()=>{
+  const f = $("poMergeFile").files[0]; if(!f){ toast("Choose a PDF","err"); return; }
+  const fd = new FormData(); fd.append("file", f); fd.append("at", S.pages);
+  busy(true,"Merging…");
+  try{ const r = await api(`/api/${S.id}/merge`,{method:"POST",body:fd});
+    S.pages = r.pages; $("pageCount").textContent=S.pages; await refresh(); toast("Merged "+r.merged+" pages","ok"); }
+  catch(e){ toast(e.message,"err"); } busy(false);
+};
+$("poExtract").onclick = ()=>{
+  const p = $("poPages").value || String(S.page+1);
+  fetch(`/api/${S.id}/extract`,{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({pages:p, page:S.page})}).then(async r=>{
+      if(!r.ok){ toast((await r.json()).error||"extract failed","err"); return; }
+      const b = await r.blob(); const a=document.createElement("a");
+      a.href=URL.createObjectURL(b); a.download="pages.pdf"; a.click();
+    }).catch(e=>toast(e.message,"err"));
+};
+$("poFlatten").onclick = ()=> pageOp("flatten",{pages:$("poPages").value, quality:+$("poQuality").value||80});
+$("goBtn").onclick = ()=> gotoPage((+$("goPage").value||1)-1);
+$("goFindBtn").onclick = async ()=>{
+  $("fFind").value = $("goFind").value; closeModal("mGo"); openModal("mFind"); $("fRun").click();
+};
+$("btnGo").onclick = async ()=>{ openModal("mGo"); $("goPage").value=S.page+1; renderDocList(); };
+async function renderDocList(){
+  try{ const me = await api("/api/me"); const d=$("docList");
+    d.innerHTML = (me.documents||[]).map(x=>`<div class="row" style="justify-content:space-between">
+      <span>${esc(x.filename)} <span class="muted">· ${x.pages}p · ${fmtSize(x.size)}</span></span>
+      <span><button class="small" data-open="${x.doc_id}">Open</button>
+      <button class="small danger" data-del="${x.doc_id}">✕</button></span></div>`).join("") ||
+      "<span class='muted'>No documents yet.</span>";
+    d.querySelectorAll("[data-open]").forEach(b=> b.onclick = ()=>{
+      const doc = (me.documents||[]).find(z=>z.doc_id===b.dataset.open);
+      if(doc) openDoc({id:doc.doc_id, name:doc.filename, pages:doc.pages, size:doc.size});
+      closeModal("mGo"); });
+    d.querySelectorAll("[data-del]").forEach(b=> b.onclick = async ()=>{
+      if(!confirm("Delete this document and free a quota slot?")) return;
+      await api(`/api/${b.dataset.del}`,{method:"DELETE"}); renderDocList(); loadMe(); });
+  }catch(e){}
+}
+
+/* ------------------------------ enhance ----------------------------- */
+const ENH_OPS = [["deskew","Deskew"],["flatten","Flatten background"],["denoise","Denoise"],
+  ["contrast","Contrast (CLAHE)"],["sharpen","Sharpen"],["binarize","Binarize (B/W)"],
+  ["despeckle","Despeckle"],["white_balance","White balance"],["grayscale","Grayscale"],
+  ["upscale","Upscale"],["remove_background","Remove background tint"],["invert","Invert"]];
+function buildEnhanceOps(){
+  const row=$("enhOps");
+  row.innerHTML = ENH_OPS.map(([k,l])=>`<label class="ck"><input type="checkbox" value="${k}">${l}</label>`).join("")
+    + `<span class="sep"></span><button id="enAuto" class="small">✨ Auto-clean page</button>`;
+  $("enAuto").onclick = ()=>{ ["deskew","flatten","denoise","contrast","sharpen"].forEach(k=>{
+      const cb=row.querySelector(`input[value="${k}"]`); if(cb) cb.checked=true; }); };
+}
+$("btnEnhance").onclick = ()=> openModal("mEnhance");
+$("enScope").onchange = e => { $("enPages").style.display = e.target.value==="range"?"inline-block":"none"; };
+$("enOk").onclick = async ()=>{
+  const ops = $$("#enhOps input:checked").map(c=>c.value);
+  if(!ops.length){ toast("Tick at least one operation","err"); return; }
+  const scope = $("enScope").value;
+  closeModal("mEnhance");
+  const params = {denoise:+$("enDenoise").value, sharpen:+$("enSharp").value,
+    contrast:+$("enContrast").value, upscale:+$("enUpscale").value, rotate:+$("enRotate").value};
+  if(params.rotate) ops.push("rotate");
+  if(ops.includes("binarize") || ops.includes("denoise")) params.clahe = true;
+  busy(true,"Enhancing…");
+  try{
+    const r = await api(`/api/${S.id}/enhance`,{method:"POST",body:{ops, params, scope,
+      page:S.page, pages:$("enPages").value, dpi:+$("enDpi").value||200}});
+    watchJob(r.job, "Enhance", ()=> refresh());
+  }catch(e){ busy(false); toast(e.message,"err"); }
+};
+
+/* ------------------------------- export ----------------------------- */
+$("btnExport").onclick = ()=> openModal("mExport");
+$("exGo").onclick = async ()=>{
+  const bodyObj = {images:$("exImages").checked, tables:$("exTables").checked,
+    vector:$("exVector").checked, scanned_text:$("exScanned").checked, flow:$("exFlow").checked,
+    pages:$("exPages").value.trim()};
+  const big = !bodyObj.pages && S.pages > 25;
+  closeModal("mExport");
+  busy(true,"Building DOCX…");
+  try{
+    if(!big){
+      const r = await fetch(`/api/${S.id}/export/docx/sync`,{method:"POST",
+        headers:{"Content-Type":"application/json"}, body:JSON.stringify(bodyObj)});
+      if(r.ok){
+        const b = await r.blob(); const a=document.createElement("a");
+        a.href=URL.createObjectURL(b); a.download=(S.name.replace(/\.pdf$/i,""))+".docx"; a.click();
+        toast("DOCX exported","ok"); busy(false); return;
+      }
+    }
+    const r = await api(`/api/${S.id}/export/docx`,{method:"POST",body:bodyObj});
+    watchJob(r.job, "DOCX export", (st)=>{
+      if(st.result && st.result.token){
+        location.href = `/api/${S.id}/download?format=docx&token=${st.result.token}`;
+      }
+    });
+  }catch(e){ busy(false); toast(e.message,"err"); }
+};
+
+/* ------------------------------ misc UI ----------------------------- */
+$("btnSide").onclick = ()=> $("side").classList.toggle("open");
+$("btnSideClose").onclick = ()=> $("side").classList.remove("open");
+$("btnMore").onclick = ()=> openModal("mMore");
+
+/* every tool button below needs an open document — guard them centrally */
+function needDoc(fn){
+  return function(ev){
+    if(!S.id){ toast("Open a PDF first (📂 Open PDF)", "err"); return; }
+    return fn.call(this, ev);
+  };
+}
+[["btnIcons"],["btnImage"],["btnStamp"],["btnShape"],["btnInk"],["btnAnnot"],["btnErase"],
+ ["btnEnhance"],["btnOcr"],["btnPageOps"],["btnExport"],["btnSearch"],["btnGo"],["btnAddText"]]
+ .forEach(([id])=>{ const el=$(id); if(el && el.onclick) el.onclick = needDoc(el.onclick); });
+function buildMore(){
+  const row=$("moreRow"); row.innerHTML="";
+  const add=(label,fn,cls)=>{ const b=document.createElement("button"); b.textContent=label;
+    if(cls) b.className=cls; b.onclick=fn; row.appendChild(b); };
+  add("💾 Save now", ()=> $("btnSave").click());
+  add("⬇ Download PDF", ()=> $("btnDl").click());
+  add("📄 Page operations", ()=> openModal("mPageOps"));
+  add("📝 DOCX export", ()=> openModal("mExport"));
+  add("↩ Revert to original", async ()=>{
+    if(!confirm("Discard ALL edits and reload the uploaded file?")) return;
+    busy(true,"Reverting…");
+    try{ await api(`/api/${S.id}/revert`,{method:"POST"}); await refresh(); toast("Reverted","ok"); }
+    catch(e){ toast(e.message,"err"); } busy(false);
+  }, "danger");
+  add("✖ Close file (frees a slot)", async ()=>{
+    if(!confirm("Close this document? Unsaved changes are saved first.")) return;
+    try{ await api(`/api/${S.id}/save`,{method:"POST"}); }catch(e){}
+    S.id=null; $("stage").style.display="none"; $("hint").style.display="block";
+    $("navRow").style.display="none"; $("tools").style.display="none";
+    $("btnDl").disabled=true; $("btnSave").disabled=true; loadMe();
+  }, "danger");
+  const info=$("sysInfo"); const c=S.caps||{};
+  info.innerHTML = `<b>OCR</b><span>${esc(c.ocr_engine||"—")} ${c.ocr?"": "(not installed)"}</span>
+    <b>Inpainting</b><span>${esc(c.inpaint_engine||"—")}</span>
+    <b>Upload limit</b><span>${c.max_upload_mb||"—"} MB</span>
+    <b>Version</b><span>${esc(c.version||"2.0")}</span>
+    <b>Tip</b><span>Keyboard: ←/→ pages, +/− zoom, Ctrl+Z/Y undo/redo, Ctrl+F find</span>`;
+}
+
+/* ---------------------------- keyboard ------------------------------ */
+document.addEventListener("keydown", e=>{
+  if(e.target.matches("input,textarea,select")) return;
+  if(e.key==="ArrowRight" || e.key==="PageDown") gotoPage(S.page+1);
+  if(e.key==="ArrowLeft" || e.key==="PageUp") gotoPage(S.page-1);
+  if(e.key==="+" || e.key==="=") setZoom(S.zoom*1.25, true);
+  if(e.key==="-") setZoom(S.zoom/1.25, true);
+  if(e.key==="0") fitZoom();
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="f"){ e.preventDefault(); $("btnSearch").click(); }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="s"){ e.preventDefault(); $("btnSave").click(); }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="z" && !e.shiftKey){ e.preventDefault(); undo(); }
+  if((e.ctrlKey||e.metaKey) && (e.key.toLowerCase()==="y" || (e.shiftKey && e.key.toLowerCase()==="z"))){ e.preventDefault(); redo(); }
+  if(e.key==="Escape"){ S.armed=null; $$(".modal").forEach(m=>m.classList.remove("open")); }
+});
+$("btnUndo").onclick = ()=> undo();
+$("btnRedo").onclick = ()=> redo();
+async function undo(){ if(!S.id) return; try{ const r=await api(`/api/${S.id}/undo`,{method:"POST"});
+  await refresh(); toast("Undo: "+(r.label||""),"ok"); }catch(e){ toast(e.message,"err"); } }
+async function redo(){ if(!S.id) return; try{ const r=await api(`/api/${S.id}/redo`,{method:"POST"});
+  await refresh(); toast("Redo: "+(r.label||""),"ok"); }catch(e){ toast(e.message,"err"); } }
+
+/* -------------------- pinch-zoom / pan for touch -------------------- */
+(function touchPanZoom(){
+  let pts=[], startDist=0, startZoom=1, panStart=null;
+  const v = $("viewer");
+  v.addEventListener("touchstart", e=>{
+    if(e.touches.length===2){ startDist = dist(e.touches); startZoom = S.zoom; }
+    else if(e.touches.length===1 && (S.mode==="view")){
+      panStart = {x:e.touches[0].clientX + v.scrollLeft, y:e.touches[0].clientY + v.scrollTop};
+    }
+  }, {passive:true});
+  v.addEventListener("touchmove", e=>{
+    if(e.touches.length===2 && startDist){
+      const z = startZoom * (dist(e.touches)/startDist);
+      setZoom(z, true); e.preventDefault();
+    } else if(panStart && S.mode==="view"){
+      v.scrollLeft = panStart.x - e.touches[0].clientX;
+      v.scrollTop  = panStart.y - e.touches[0].clientY;
+      e.preventDefault();
+    }
+  }, {passive:false});
+  v.addEventListener("touchend", ()=>{ startDist=0; panStart=null; });
+  function dist(t){ const a=t[0], b=t[1]; return Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY); }
+})();
+
+/* ----------------------------- boot --------------------------------- */
+(async function boot(){
+  await loadMe();
+  await loadCaps();
+  if(window.innerWidth > 900) $("side").classList.add("open");
+})();
+</script>
+</body>
+</html>
