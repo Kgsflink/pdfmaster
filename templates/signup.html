@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign up · PDF Power Editor</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+    font:14px/1.5 system-ui,Segoe UI,Roboto,sans-serif;color:#e2e8f0;
+    background:radial-gradient(1200px 700px at 15% 10%,#1d3a5f 0%,transparent 55%),
+               radial-gradient(900px 600px at 85% 90%,#3b2d63 0%,transparent 55%),#0b1220;}
+  .card{width:400px;max-width:92vw;background:rgba(30,41,59,.92);backdrop-filter:blur(8px);
+    border:1px solid #334155;border-radius:18px;padding:34px 34px 28px;box-shadow:0 24px 60px rgba(0,0,0,.5);}
+  .logo{font-size:26px;font-weight:800;margin:0}
+  .logo span{background:linear-gradient(90deg,#38bdf8,#818cf8);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:#94a3b8;margin:6px 0 24px;font-size:13px}
+  label{display:block;font-size:12px;color:#94a3b8;margin:14px 0 5px;text-transform:uppercase;letter-spacing:.05em}
+  input{width:100%;background:#0f172a;border:1px solid #334155;color:#e2e8f0;border-radius:10px;
+    padding:11px 13px;font-size:14px;outline:none}
+  input:focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.18)}
+  button{width:100%;margin-top:22px;padding:12px;border:none;border-radius:10px;cursor:pointer;
+    font-size:15px;font-weight:700;color:#fff;background:linear-gradient(90deg,#0ea5e9,#6366f1)}
+  button:hover{filter:brightness(1.1)}
+  .msg{margin-top:16px;padding:11px 13px;border-radius:10px;font-size:13px;
+    background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.45);color:#fca5a5}
+  .foot{margin-top:22px;text-align:center;font-size:13px;color:#94a3b8}
+  .foot a{color:#38bdf8;text-decoration:none;font-weight:600}
+  .note{margin-top:14px;font-size:12px;color:#64748b;text-align:center}
+</style>
+</head>
+<body>
+  <form class="card" method="post" action="/signup">
+    <p class="logo">⚡ <span>Create account</span></p>
+    <p class="sub">Sign up — an administrator will approve your account.</p>
+    {% if error %}<div class="msg">{{ error }}</div>{% endif %}
+    <label for="name">Full name</label>
+    <input id="name" name="name" type="text" placeholder="Your name">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" required placeholder="you@example.com">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" required minlength="6" placeholder="min. 6 characters">
+    <button type="submit">Sign up</button>
+    <p class="foot">Already registered? <a href="/login">Sign in</a></p>
+    <p class="note">New accounts include a starter quota of PDFs to edit.<br>The admin can raise or reset it anytime.</p>
+  </form>
+</body>
+</html>
