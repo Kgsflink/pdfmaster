@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · PDF Power Editor</title>
+<style>
+  :root{--bg:#0b1220;--panel:#1e293b;--panel2:#16202f;--line:#334155;--txt:#e2e8f0;
+        --muted:#94a3b8;--acc:#38bdf8;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  header{display:flex;align-items:center;gap:12px;background:var(--panel);
+    border-bottom:1px solid var(--line);padding:12px 22px}
+  header b{font-size:17px}
+  header .sp{flex:1}
+  a.btn,button{background:#293548;color:var(--txt);border:1px solid var(--line);border-radius:8px;
+    padding:6px 12px;cursor:pointer;font-size:13px;text-decoration:none}
+  a.btn:hover,button:hover{background:#33465e}
+  button.ok{background:#14532d;border-color:#166534;color:#86efac}
+  button.warn{background:#713f12;border-color:#a16207;color:#fde68a}
+  button.err{background:#7f1d1d;border-color:#b91c1c;color:#fca5a5}
+  main{max-width:1180px;margin:24px auto;padding:0 18px}
+  .cards{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+  .card{flex:1;min-width:180px;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;padding:16px 20px}
+  .card .n{font-size:30px;font-weight:800}
+  .card .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;overflow:hidden}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #24344d;font-size:13px;vertical-align:middle}
+  th{background:var(--panel2);color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#22315233}
+  .tag{display:inline-block;padding:2px 10px;border-radius:20px;font-size:11.5px;font-weight:700}
+  .active{background:#14532d55;color:#86efac;border:1px solid #22c55e55}
+  .pending{background:#713f1255;color:#fde68a;border:1px solid #f59e0b55}
+  .blocked,.rejected{background:#7f1d1d55;color:#fca5a5;border:1px solid #ef444455}
+  .admin{background:#1e3a8a55;color:#93c5fd;border:1px solid #3b82f655}
+  input.qty{width:64px;background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    border-radius:7px;padding:4px 8px;font-size:13px}
+  .muted{color:var(--muted)}
+  h2{font-size:15px;margin:26px 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  #flash{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0c4a6e;
+    border:1px solid var(--acc);padding:9px 18px;border-radius:10px;display:none;z-index:9}
+  .actions button{margin:2px 2px}
+  details{margin-top:4px} summary{cursor:pointer;color:var(--acc);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <b>🛠 Admin Panel</b><span class="muted">PDF Power Editor</span>
+  <span class="sp"></span>
+  <span class="muted" id="me">{{ admin_email }}</span>
+  <a class="btn" href="/">📝 Open editor</a>
+  <a class="btn" href="/logout">⎋ Logout</a>
+</header>
+<main>
+  <div class="cards">
+    <div class="card"><div class="n" id="stUsers">–</div><div class="l">Total users</div></div>
+    <div class="card"><div class="n" id="stPending" style="color:var(--warn)">–</div><div class="l">Awaiting approval</div></div>
+    <div class="card"><div class="n" id="stActive" style="color:var(--ok)">–</div><div class="l">Active users</div></div>
+    <div class="card"><div class="n" id="stDocs">–</div><div class="l">PDFs uploaded</div></div>
+  </div>
+
+  <h2>Users — approval &amp; PDF quota</h2>
+  <table>
+    <thead><tr>
+      <th>#</th><th>User</th><th>Role</th><th>Status</th>
+      <th title="PDFs edited / allowed (-1 = unlimited)">Usage</th>
+      <th style="width:190px">Set quota</th><th class="actions">Actions</th>
+    </tr></thead>
+    <tbody id="tbody"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+  </table>
+
+  <h2>Recent documents</h2>
+  <table>
+    <thead><tr><th>File</th><th>Owner</th><th>Pages</th><th>Size</th><th>Uploaded</th></tr></thead>
+    <tbody id="dbody"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
+  </table>
+</main>
+<div id="flash"></div>
+<script>
+let DATA = null;
+const $ = id => document.getElementById(id);
+function flash(m){ const f=$("flash"); f.textContent=m; f.style.display="block";
+  clearTimeout(f._t); f._t=setTimeout(()=>f.style.display="none", 3000); }
+async function api(path, opts={}){
+  const r = await fetch(path, opts);
+  const b = await r.json().catch(()=>({}));
+  if(!r.ok){ alert(b.error || ("Error "+r.status)); throw new Error(b.error); }
+  return b;
+}
+function esc(s){return (s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function fmtSize(b){return b>1048576?(b/1048576).toFixed(1)+" MB":(b/1024).toFixed(0)+" KB";}
+
+async function load(){
+  DATA = await api("/api/admin/users");
+  const us = DATA.users;
+  $("stUsers").textContent = us.length;
+  $("stPending").textContent = us.filter(u=>u.status==="pending").length;
+  $("stActive").textContent = us.filter(u=>u.status==="active").length;
+  $("stDocs").textContent = us.reduce((a,u)=>a+u.used,0);
+  const tb = $("tbody"); tb.innerHTML = "";
+  for(const u of us){
+    const isAdmin = u.role==="admin";
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td class="muted">${u.id}</td>
+      <td><b>${esc(u.name)||"—"}</b><br><span class="muted">${esc(u.email)}</span><br>
+          <span class="muted" style="font-size:11px">joined ${esc(u.created_at||"")}</span></td>
+      <td><span class="tag ${isAdmin?"admin":""}">${u.role}</span></td>
+      <td><span class="tag ${u.status}">${u.status}</span></td>
+      <td><b>${u.used}</b> / ${u.pdf_quota<0?"∞":u.pdf_quota}</td>
+      <td>${isAdmin ? '<span class="muted">unlimited</span>' : `
+          <input class="qty" id="q${u.id}" type="number" value="${u.pdf_quota}" min="-1" title="-1 = unlimited">
+          <button onclick="setQuota(${u.id})">Save</button>
+          <button onclick="resetUsage(${u.id})" title="Delete all their uploaded PDFs and reset the counter">Reset</button>`}
+      </td>
+      <td class="actions">${isAdmin ? '<span class="muted">—</span>' : `
+          ${u.status!=="active" ? `<button class="ok" onclick="setStatus(${u.id},'active')">✔ Approve</button>`:""}
+          ${u.status==="active" ? `<button class="warn" onclick="setStatus(${u.id},'blocked')">Block</button>`:""}
+          ${u.status==="pending" ? `<button class="warn" onclick="setStatus(${u.id},'rejected')">Reject</button>`:""}
+          <button class="err" onclick="delUser(${u.id})">Delete</button>`}
+      </td>`;
+    tb.appendChild(tr);
+  }
+  const db = $("dbody"); db.innerHTML = "";
+  if(!DATA.documents.length) db.innerHTML = `<tr><td colspan="5" class="muted">No documents yet.</td></tr>`;
+  for(const d of DATA.documents){
+    const owner = (DATA.users.find(u=>u.id===d.user_id)||{}).email || ("user "+d.user_id);
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${esc(d.filename)}</td><td class="muted">${esc(owner)}</td>
+                    <td>${d.pages}</td><td>${fmtSize(d.size)}</td><td class="muted">${esc(d.created_at)}</td>`;
+    db.appendChild(tr);
+  }
+}
+async function setStatus(id, status){
+  await api(`/api/admin/user/${id}/status`, {method:"POST",
+    headers:{"Content-Type":"application/json"}, body:JSON.stringify({status})});
+  flash("Status updated."); load();
+}
+async function setQuota(id){
+  const quota = parseInt($("q"+id).value, 10);
+  if(Number.isNaN(quota)) return alert("Enter a number (-1 = unlimited)");
+  await api(`/api/admin/user/${id}/quota`, {method:"POST",
+    headers:{"Content-Type":"application/json"}, body:JSON.stringify({quota})});
+  flash("Quota saved."); load();
+}
+async function resetUsage(id){
+  if(!confirm("Delete ALL PDFs of this user and reset their usage counter?")) return;
+  const r = await api(`/api/admin/user/${id}/reset`, {method:"POST"});
+  flash(`Usage reset (${r.removed} file(s) removed).`); load();
+}
+async function delUser(id){
+  if(!confirm("Permanently delete this user and all their PDFs?")) return;
+  await api(`/api/admin/user/${id}`, {method:"DELETE"});
+  flash("User deleted."); load();
+}
+load().catch(()=>{});
+</script>
+</body>
+</html>
