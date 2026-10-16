@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><title>Admin · PDF Power Editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0b1220;--panel:#141f33;--panel2:#0f1a2c;--line:#26364f;--txt:#e6edf7;--muted:#93a4bd;
+ --acc:#38bdf8;--acc2:#0284c7;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;background:linear-gradient(180deg,#182541,#111d33);
+ border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.brand{font-weight:800;font-size:16px}.brand b{background:linear-gradient(90deg,#38bdf8,#a78bfa);
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+.spacer{flex:1}
+button,.btn{background:#1e2c44;color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:8px 12px;
+ cursor:pointer;text-decoration:none;font-size:13px;min-height:36px;display:inline-flex;align-items:center;gap:6px}
+button:hover,.btn:hover{background:#26374f}
+button.primary{background:var(--acc2);border-color:var(--acc2);color:#fff}
+button.ok{background:#166534;border-color:#16a34a;color:#dcfce7}
+button.danger{background:#7f1d1d;border-color:#b91c1c;color:#fee2e2}
+button.small{padding:5px 9px;font-size:12px;min-height:30px}
+input,select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:8px 10px;min-height:36px}
+input[type=number]{width:78px}
+main{padding:16px;max-width:1400px;margin:0 auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi b{display:block;font-size:26px;font-weight:800}
+.kpi span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px}
+.panel h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.scroll{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #22314a;vertical-align:middle}
+th{position:sticky;top:0;background:var(--panel2);color:var(--muted);font-weight:600;z-index:2}
+tr.pending{background:rgba(245,158,11,.09)}
+tr.blocked{background:rgba(239,68,68,.09)}
+.tag{font-size:11px;padding:2px 8px;border-radius:10px;background:#22314a;color:var(--muted);white-space:nowrap}
+.tag.pending{background:#713f12;color:#fde68a}.tag.active{background:#14532d;color:#bbf7d0}
+.tag.blocked,.tag.rejected{background:#7f1d1d;color:#fecaca}.tag.admin{background:#1e3a8a;color:#dbeafe}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#0c4a6e;color:#fff;
+ border:1px solid var(--acc2);padding:10px 16px;border-radius:10px;display:none;z-index:50;max-width:90vw}
+#toast.err{background:#7f1d1d;border-color:var(--err)}
+code{background:#0b1220;padding:2px 6px;border-radius:6px;color:#93c5fd}
+@media(max-width:700px){th:nth-child(6),td:nth-child(6){display:none}main{padding:10px}}
+</style></head>
+<body>
+<header>
+  <span class="brand">🛠 <b>Admin console</b></span>
+  <span class="tag">{{ admin_email }}</span>
+  <span class="spacer"></span>
+  <button id="btnPending" class="small">Pending only</button>
+  <button id="btnRefresh" class="small">↻ Refresh</button>
+  <a class="btn small" href="/">📄 Editor</a>
+  <a class="btn small" href="/logout">⎋ Logout</a>
+</header>
+
+<main>
+  <div class="cards" id="kpis"></div>
+
+  <div class="panel">
+    <h2>👥 Users <span class="muted" id="userCount"></span></h2>
+    <div class="row" style="margin-bottom:10px">
+      <input id="inviteEmail" placeholder="invite email (optional)">
+      <input id="inviteQuota" type="number" value="5" title="PDF quota for the invited user (-1 = unlimited)">
+      <button id="btnInvite" class="primary small">＋ Create invite code</button>
+      <span class="muted small">Invite codes let a user skip the approval step.</span>
+    </div>
+    <div class="scroll"><table id="usersTable">
+      <thead><tr><th>#</th><th>User</th><th>Status</th><th>Quota</th><th>Used</th><th>Upload MB</th>
+      <th>Last login</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="panel">
+    <h2>🎟 Invite codes</h2>
+    <div class="scroll" style="max-height:220px"><table id="inviteTable">
+      <thead><tr><th>Code</th><th>Email</th><th>Quota</th><th>Created</th><th>Used by</th><th></th></tr></thead>
+      <tbody></tbody></table></div>
+  </div>
+
+  <div class="panel">
+    <h2>📄 Documents</h2>
+    <div class="row" style="margin-bottom:8px">
+      <input id="docFilter" placeholder="filter by name / user…" style="min-width:220px">
+      <button id="btnCleanup" class="small">🧹 Clean autosaves & exports</button>
+      <button id="btnCloseDocs" class="small">✖ Close all open documents</button>
+    </div>
+    <div class="scroll"><table id="docTable">
+      <thead><tr><th>File</th><th>Owner</th><th>Pages</th><th>Size</th><th>Updated</th><th>Actions</th></tr></thead>
+      <tbody></tbody></table></div>
+  </div>
+
+  <div class="panel">
+    <h2>🧾 Audit log <span class="muted small">(latest 100)</span></h2>
+    <div class="scroll" style="max-height:300px"><table id="auditTable">
+      <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Detail</th><th>IP</th></tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="panel">
+    <h2>⚙️ System</h2>
+    <div id="sysInfo" class="muted small"></div>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+function toast(m, err){ const t=$("toast"); t.textContent=m; t.className = err?"err":""; t.style.display="block";
+  clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display="none", err?7000:3500); }
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function fmtSize(b){ if(!b) return "–"; const u=["B","KB","MB","GB"]; let i=0,n=b;
+  while(n>=1024&&i<u.length-1){n/=1024;i++;} return n.toFixed(i?1:0)+" "+u[i]; }
+async function api(p, o){ o=o||{};
+  if(o.body && typeof o.body==="object" && !(o.body instanceof FormData)){
+    o.headers=Object.assign({"Content-Type":"application/json"},o.headers||{}); o.body=JSON.stringify(o.body); }
+  const r = await fetch(p,o); const d = await r.json().catch(()=>({error:r.statusText}));
+  if(!r.ok) throw new Error(d.error||"failed"); return d; }
+
+let DATA = {users:[],documents:[],invites:[],audit:[]}, FILTER=false;
+async function load(){
+  const d = await api("/api/admin/overview");
+  DATA = d;
+  const s = d.stats;
+  $("kpis").innerHTML = [
+    ["Users", s.users],["Pending", s.pending],["Active", s.active],["Blocked", s.blocked],
+    ["Documents", s.documents],["Pages", s.pages],["Storage", fmtSize(s.bytes)],
+    ["Open in RAM", s.open_in_memory]
+  ].map(([k,v])=>`<div class="kpi"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  renderUsers(); renderInvites(); renderDocs(); renderAudit();
+  $("sysInfo").innerHTML = Object.entries(d.system).map(([k,v])=>`<b>${esc(k)}</b>: ${esc(v)}`).join(" · ");
+}
+function renderUsers(){
+  const tb = $("usersTable").querySelector("tbody"); tb.innerHTML="";
+  const users = FILTER ? DATA.users.filter(u=>u.status==="pending") : DATA.users;
+  $("userCount").textContent = `(${users.length})`;
+  users.forEach(u=>{
+    const tr=document.createElement("tr"); tr.className = u.status;
+    tr.innerHTML = `<td>${u.id}</td>
+      <td><b>${esc(u.name||"—")}</b><br><span class="muted small">${esc(u.email)}${u.phone?(" · "+esc(u.phone)):""}</span>
+        ${u.note?`<br><span class="muted small">📝 ${esc(u.note)}</span>`:""}</td>
+      <td><span class="tag ${u.role==="admin"?"admin":u.status}">${esc(u.role==="admin"?"admin":u.status)}</span></td>
+      <td><input type="number" value="${u.pdf_quota}" data-q="${u.id}" style="width:70px"></td>
+      <td>${u.used}</td>
+      <td><input type="number" value="${u.max_upload_mb}" data-up="${u.id}" style="width:78px"></td>
+      <td class="muted small">${esc((u.last_login||"—").replace("T"," ").slice(0,16))}</td>
+      <td class="row">
+        ${u.status!=="active"?`<button class="small ok" data-act="active" data-id="${u.id}">✓ Approve</button>`:""}
+        ${u.status!=="blocked"?`<button class="small danger" data-act="blocked" data-id="${u.id}">⛔ Block</button>`:""}
+        <button class="small" data-quota-save="${u.id}">Save</button>
+        <button class="small" data-pw="${u.id}">🔑</button>
+        <button class="small" data-reset="${u.id}" title="Delete all their PDFs (frees the quota)">↺ Reset</button>
+        <button class="small danger" data-del="${u.id}">🗑</button>
+      </td>`;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll("[data-act]").forEach(b=> b.onclick = async ()=>{
+    try{ await api(`/api/admin/user/${b.dataset.id}/status`,{method:"POST",body:{status:b.dataset.act}});
+      toast("Status → "+b.dataset.act); load(); }catch(e){ toast(e.message,1); } });
+  tb.querySelectorAll("[data-quota-save]").forEach(b=> b.onclick = async ()=>{
+    const id=b.dataset.quotaSave;
+    const q = tb.querySelector(`[data-q="${id}"]`).value, up = tb.querySelector(`[data-up="${id}"]`).value;
+    try{ await api(`/api/admin/user/${id}/quota`,{method:"POST",body:{quota:+q, max_upload_mb:+up}});
+      toast("Quota saved"); }catch(e){ toast(e.message,1); } });
+  tb.querySelectorAll("[data-pw]").forEach(b=> b.onclick = async ()=>{
+    const pw = prompt("New password for this user (min 6 chars):"); if(!pw) return;
+    try{ await api(`/api/admin/user/${b.dataset.pw}/password`,{method:"POST",body:{password:pw}});
+      toast("Password changed"); }catch(e){ toast(e.message,1); } });
+  tb.querySelectorAll("[data-reset]").forEach(b=> b.onclick = async ()=>{
+    if(!confirm("Delete ALL PDFs of this user? Their quota becomes free again.")) return;
+    try{ const r = await api(`/api/admin/user/${b.dataset.reset}/reset`,{method:"POST"});
+      toast("Removed "+r.removed+" file(s)"); load(); }catch(e){ toast(e.message,1); } });
+  tb.querySelectorAll("[data-del]").forEach(b=> b.onclick = async ()=>{
+    if(!confirm("Delete this user and all their documents?")) return;
+    try{ await api(`/api/admin/user/${b.dataset.del}`,{method:"DELETE"}); toast("User deleted"); load(); }
+    catch(e){ toast(e.message,1); } });
+}
+function renderInvites(){
+  const tb = $("inviteTable").querySelector("tbody"); tb.innerHTML="";
+  (DATA.invites||[]).forEach(i=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML = `<td><code>${esc(i.code)}</code></td><td>${esc(i.email||"—")}</td><td>${i.quota}</td>
+      <td class="muted small">${esc((i.created_at||"").replace("T"," ").slice(0,16))}</td>
+      <td>${i.used_by?("<span class='tag active'>used</span>"):"<span class='tag'>open</span>"}</td>
+      <td><button class="small danger" data-inv="${esc(i.code)}">🗑</button></td>`;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll("[data-inv]").forEach(b=> b.onclick = async ()=>{
+    try{ await api("/api/admin/invites",{method:"DELETE",body:{code:b.dataset.inv}}); load(); }
+    catch(e){ toast(e.message,1); } });
+}
+function renderDocs(){
+  const tb = $("docTable").querySelector("tbody"); tb.innerHTML="";
+  const f = ($("docFilter").value||"").toLowerCase();
+  (DATA.documents||[]).filter(d=> !f || (d.filename+" "+(d.email||"")).toLowerCase().includes(f)).forEach(d=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML = `<td>${esc(d.filename)}</td><td class="muted">${esc(d.email||d.user_id)}</td>
+      <td>${d.pages}</td><td>${fmtSize(d.size)}</td>
+      <td class="muted small">${esc((d.updated_at||"").replace("T"," ").slice(0,16))}</td>
+      <td class="row"><a class="btn small" href="/api/admin/document/${d.doc_id}/download">⬇</a>
+      <button class="small danger" data-doc="${d.doc_id}">🗑</button></td>`;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll("[data-doc]").forEach(b=> b.onclick = async ()=>{
+    if(!confirm("Delete this document permanently?")) return;
+    try{ await api(`/api/admin/document/${b.dataset.doc}`,{method:"DELETE"}); toast("Deleted"); load(); }
+    catch(e){ toast(e.message,1); } });
+}
+function renderAudit(){
+  const tb = $("auditTable").querySelector("tbody"); tb.innerHTML="";
+  (DATA.audit||[]).forEach(a=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML = `<td class="muted small">${esc((a.at||"").replace("T"," ").slice(0,19))}</td>
+      <td>${esc(a.email||a.user_id||"")}</td><td><span class="tag">${esc(a.action)}</span></td>
+      <td class="muted small">${esc((a.detail||"").slice(0,160))}</td><td class="muted small">${esc(a.ip||"")}</td>`;
+    tb.appendChild(tr);
+  });
+}
+$("btnRefresh").onclick = load;
+$("btnPending").onclick = ()=>{ FILTER=!FILTER; $("btnPending").classList.toggle("primary", FILTER); renderUsers(); };
+$("docFilter").oninput = renderDocs;
+$("btnInvite").onclick = async ()=>{
+  try{ const r = await api("/api/admin/invites",{method:"POST",
+    body:{email:$("inviteEmail").value, quota:+$("inviteQuota").value||5}});
+    toast("Invite code: "+r.code); load(); }catch(e){ toast(e.message,1); } };
+$("btnCleanup").onclick = async ()=>{ try{
+  const a = await api("/api/admin/maintenance",{method:"POST",body:{action:"cleanup_autosaves"}});
+  const b = await api("/api/admin/maintenance",{method:"POST",body:{action:"clear_exports"}});
+  toast("Removed "+a.removed+" autosave(s) and "+b.removed+" export(s)"); }catch(e){ toast(e.message,1); } };
+$("btnCloseDocs").onclick = async ()=>{ try{
+  await api("/api/admin/maintenance",{method:"POST",body:{action:"close_docs"}});
+  toast("All documents closed (files stay on disk)"); load(); }catch(e){ toast(e.message,1); } };
+load().catch(e=>toast(e.message,1));
+setInterval(()=>{ if(!document.hidden) load().catch(()=>{}); }, 20000);
+</script>
+</body></html>
