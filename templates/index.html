@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PDF Power Editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel2: #16202f; --line: #334155;
+    --txt: #e2e8f0; --muted: #94a3b8; --acc: #38bdf8; --acc2: #0ea5e9;
+    --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, Segoe UI, Roboto, sans-serif;
+         background: var(--bg); color: var(--txt); height: 100vh; overflow: hidden; }
+  header { background: linear-gradient(180deg,#22314a,#1e293b); border-bottom: 1px solid var(--line); padding: 8px 12px; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row + .row { margin-top: 8px; }
+  .brand { font-weight: 800; font-size: 16px; margin-right: 10px; }
+  .brand span { background: linear-gradient(90deg,#38bdf8,#818cf8); -webkit-background-clip:text; background-clip:text; color: transparent; }
+  .brand small { color: var(--muted); font-weight: 400; }
+  button, .btn { background: #293548; color: var(--txt); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 13px; text-decoration: none; }
+  button:hover, .btn:hover { background: #33465e; }
+  button.primary, .btn.primary { background: var(--acc2); border-color: var(--acc2); color: #fff; }
+  button.primary:hover { background: var(--acc); }
+  button.toggle.active { background: var(--acc2); color: #fff; border-color: var(--acc2); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  input[type=text], input[type=number], input:not([type]), select {
+    background: var(--panel2); border: 1px solid var(--line); color: var(--txt);
+    border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  input[type=text], input:not([type]) { width: 160px; }
+  input[type=number] { width: 64px; }
+  .muted { color: var(--muted); }
+  .chk { display: flex; align-items: center; gap: 4px; color: var(--muted); user-select: none; }
+  .sep { width: 1px; height: 22px; background: var(--line); }
+  #main { display: flex; height: calc(100vh - 118px); }
+  #results { width: 300px; min-width: 300px; background: var(--panel2);
+    border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  .side-title { padding: 10px 12px 6px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
+  #resultMeta { padding: 0 12px 8px; font-size: 12px; color: var(--muted); }
+  #resultList { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+  #resultList li { padding: 8px 12px; border-bottom: 1px solid #22314a; cursor: pointer; font-size: 12.5px; }
+  #resultList li:hover { background: #1c2c42; }
+  #resultList li .pg { color: var(--acc); font-weight: 600; margin-right: 6px; }
+  #resultList li .kind { font-size: 10px; padding: 1px 6px; border-radius: 10px;
+    background: #33465e; color: var(--muted); margin-left: 6px; }
+  #resultList li .kind.ocr { background: #14532d; color: #86efac; }
+  #resultList li .ctx { color: var(--txt); display: block; margin-top: 2px; }
+  mark { background: #a16207; color: #fff; border-radius: 2px; padding: 0 1px; }
+  #viewer { flex: 1; overflow: auto; background: #0b1220; position: relative; }
+  #pageWrap { position: relative; margin: 18px auto; width: fit-content;
+    box-shadow: 0 6px 32px rgba(0,0,0,.55); background: #fff; }
+  #pageImg { display: block; user-select: none; -webkit-user-drag: none; }
+  #overlay { position: absolute; inset: 0; }
+  .wbox { position: absolute; pointer-events: none; }
+  .editing .wbox { pointer-events: auto; cursor: text; }
+  .editing .wbox:hover { outline: 1.5px solid var(--acc); background: rgba(56,189,248,.15); }
+  .wbox.obox:hover { outline-color: var(--ok); background: rgba(34,197,94,.15); }
+  .showocr .wbox.obox { outline: 1px dashed rgba(34,197,94,.45); }
+  .selbox { position: absolute; border: 1.5px dashed var(--acc);
+    background: rgba(56,189,248,.12); pointer-events: none; }
+  .hl { position: absolute; background: rgba(250,204,21,.4); outline: 1.5px solid #eab308;
+    border-radius: 2px; pointer-events: none; animation: pulse 1.2s ease-in-out 3; }
+  @keyframes pulse { 50% { background: rgba(250,204,21,.15); } }
+  #dropHint { position: absolute; top: 42%; left: 50%; transform: translate(-50%,-50%);
+    color: var(--muted); text-align: center; font-size: 15px; max-width: 560px; line-height: 1.7;
+    background: var(--panel); border: 1px dashed var(--line); padding: 28px 34px; border-radius: 14px; }
+  #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    background: #0c4a6e; border: 1px solid var(--acc2); color: #fff; padding: 10px 18px;
+    border-radius: 10px; display: none; z-index: 60; max-width: 70vw; }
+  #toast.err { background: #7f1d1d; border-color: var(--err); }
+  #modal { position: fixed; inset: 0; background: rgba(2,6,23,.65); display: flex;
+    align-items: center; justify-content: center; z-index: 50; }
+  #modal.hidden { display: none; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px; width: 420px; max-width: 92vw; }
+  .card h3 { margin: 0 0 10px; font-size: 15px; }
+  .card textarea { width: 100%; background: var(--panel2); color: var(--txt);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 14px; resize: vertical; }
+  .card .row { margin-top: 10px; }
+  .right { justify-content: flex-end; }
+  #ocrBarWrap { width: 220px; height: 8px; background: #22314a; border-radius: 6px; overflow: hidden; display: none; }
+  #ocrBar { height: 100%; width: 0%; background: var(--ok); transition: width .3s; }
+  .pill { font-size: 11px; background: #33465e; padding: 2px 9px; border-radius: 10px; color: var(--muted); }
+  .pill.user { background: #1e3a8a; color: #bfdbfe; border: 1px solid #3b82f6; }
+  .pill.warn { background: #713f12; color: #fde68a; border: 1px solid #a16207; }
+  button.tg { min-width: 34px; font-weight: 600; }
+  button.tg.active { background: var(--acc2); color: #fff; border-color: var(--acc2); }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <span class="brand">⚡ <span>PDF Power Editor</span> <small>edit · OCR · find · replace</small></span>
+    <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+    <button id="btnOpen" class="primary">📂 Open PDF</button>
+    <span id="docInfo" class="muted">No document — supports large files (300+ pages / up to 500 MB)</span>
+    <span style="flex:1"></span>
+    <span id="userPill" class="pill user" title="Your account">…</span>
+    <span id="quotaPill" class="pill" title="PDFs you may edit (ask admin to raise it)">quota …</span>
+    <a id="adminLink" class="btn" href="/admin" style="display:none">🛠 Admin</a>
+    <a class="btn" href="/logout">⎋ Logout</a>
+    <a id="btnDownload" class="btn primary" href="#" style="pointer-events:none;opacity:.5">⬇ Download</a>
+  </div>
+  <div class="row" id="editBar" style="display:none">
+    <input id="findBox" placeholder="Find…">
+    <input id="replBox" placeholder="Replace with…">
+    <button id="btnFind">🔍 Find</button>
+    <button id="btnReplPage">Replace in page</button>
+    <button id="btnReplAll" class="primary">Replace ALL</button>
+    <label class="chk" title="Include OCR text of scanned pages"><input type="checkbox" id="chkOcr" checked> incl. OCR</label>
+    <label class="chk" title="Font used for text inserted on scanned (OCR) pages">OCR font
+      <select id="ocrFont">
+        <option value="auto" selected>Auto (match scan)</option>
+        <option value="helv">Sans-serif (Helvetica)</option>
+        <option value="tiro">Serif (Times)</option>
+        <option value="cour">Monospace (Courier)</option>
+      </select></label>
+    <span class="sep"></span>
+    <button id="btnOcrPage" title="Run OCR on the current page (including images inside it)">OCR this page</button>
+    <input id="ocrPages" placeholder="6-23, 45, 3" style="width:118px"
+           title="Custom pages to OCR (page numbers as shown): ranges like 6-23 and/or singles like 45, 64, 3" >
+    <button id="btnOcrRange" title="OCR only the pages you listed (background, threaded)">OCR pages</button>
+    <button id="btnOcrAll" title="Deep-OCR every page in the background — scanned pages AND images inside pages">OCR ALL pages</button>
+    <label class="chk" title="Scale of text inserted on scanned (OCR) pages: 1.0 = auto-detected size, 1.2 = 20% bigger, 0.85 = smaller">OCR size ×<input id="ocrScale" type="number" min="0.4" max="3" step="0.05" value="1.00" style="width:58px"></label>
+    <div id="ocrBarWrap"><div id="ocrBar"></div></div>
+    <span id="ocrStatus" class="muted"></span>
+    <label class="chk" title="Outline recognised OCR words"><input type="checkbox" id="chkShowOcr"> show OCR boxes</label>
+  </div>
+  <div class="row" id="navBar" style="display:none">
+    <button id="prevPage">◀</button>
+    <input id="pageNum" type="number" value="1" min="1"> <span class="muted">/ <b id="pageCount">0</b></span>
+    <button id="nextPage">▶</button>
+    <span class="sep"></span>
+    <button id="zoomOut">−</button><span id="zoomLbl" class="muted">160%</span><button id="zoomIn">+</button>
+    <span class="sep"></span>
+    <button id="modeEdit" class="toggle" title="Click any text to edit it · DRAG to select multiple lines">✏️ Edit text</button>
+    <button id="modeAdd" class="toggle" title="Click anywhere on the page to add new text">➕ Add text</button>
+    <span id="editHint" class="pill" style="display:none">click = edit word/line · drag = select area (multi-line)</span>
+    <button id="btnRevert" title="Discard ALL edits and reload the original file">↩ Revert changes</button>
+    <button id="btnClose" title="Close this PDF (frees one quota slot)">✖ Close file</button>
+    <span id="styleTip" class="pill" style="display:none" title="Scanned text colour, boldness and size are auto-detected from the image">🎨 style auto-detect: ON</span>
+  </div>
+</header>
+
+<div id="main">
+  <aside id="results">
+    <div class="side-title">Find results</div>
+    <div id="resultMeta">Run a search to see matches here.</div>
+    <ul id="resultList"></ul>
+  </aside>
+  <div id="viewer">
+    <div id="pageWrap" style="display:none">
+      <img id="pageImg" alt="page">
+      <div id="overlay"></div>
+    </div>
+    <div id="dropHint">
+      <b>Open a PDF to start editing.</b><br><br>
+      • Real PDFs: click any text and edit it in place — font, size, colour &amp; position preserved.<br>
+      • Scanned / image PDFs: press <b>OCR ALL pages</b>, or OCR custom pages <b>6-23, 45, 3</b>.<br>
+        &nbsp;&nbsp;Text colour, boldness and size are auto-detected from the scan. 🎨<br>
+      • ✏️ Edit mode: click = one word/line · <b>drag = multi-line selection</b>.
+        ➕ Add mode: click = point · <b>drag = adjustable text box</b>.<br>
+      • Style controls everywhere: size, <b>B</b>, <i>I</i>, <u>U</u>, colour, font family.<br>
+      • Find &amp; Replace one page or the whole 300-page document in seconds.<br>
+      • Your quota of PDFs is managed by the admin — see the counter above.
+    </div>
+  </div>
+</div>
+
+<div id="modal" class="hidden">
+  <div class="card">
+    <h3 id="modalTitle">Edit</h3>
+    <textarea id="modalText" rows="3"></textarea>
+    <div class="row" id="modalExtra" style="display:none;gap:6px">
+      <span class="muted">Size</span><input id="modalSize" type="number" value="14" min="3" max="200" step="0.5" style="width:64px">
+      <button class="tg" id="mBold" title="Bold"><b>B</b></button>
+      <button class="tg" id="mItal" title="Italic"><i>I</i></button>
+      <button class="tg" id="mUnd" title="Underline"><u>U</u></button>
+      <span class="muted">Colour</span><input id="modalColor" type="color" value="#000000">
+      <span class="muted">Font</span><select id="modalFont">
+        <option value="helv">Helvetica</option><option value="tiro">Times</option><option value="cour">Courier</option>
+      </select>
+    </div>
+    <div class="row right">
+      <button id="modalCancel">Cancel</button>
+      <button id="modalOk" class="primary">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const S = { id:null, name:"", page:0, pages:0, zoom:1.6, mode:"view",
+            hits:[], words:null, token:0, ocrTimer:null, scanned:0, me:null };
+
+/* ---------------- toast + modal ---------------- */
+let toastT = null;
+function toast(msg, isErr=false){
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  t.classList.toggle("err", isErr);
+  clearTimeout(toastT); toastT = setTimeout(()=> t.style.display = "none", isErr ? 6000 : 3500);
+}
+let modalCb = null;
+function setTg(id, on){ $(id).classList.toggle("active", !!on); }
+["mBold","mItal","mUnd"].forEach(id => $(id).onclick = () => $(id).classList.toggle("active"));
+function readStyle(){
+  const sz = parseFloat($("modalSize").value);
+  return { size: (isFinite(sz) && sz > 0) ? sz : undefined,
+           color: $("modalColor").value, font: $("modalFont").value,
+           bold: $("mBold").classList.contains("active"),
+           italic: $("mItal").classList.contains("active"),
+           underline: $("mUnd").classList.contains("active") };
+}
+function setStyleDefaults(df){
+  if(df.size != null) $("modalSize").value = df.size;
+  if(df.color) $("modalColor").value = df.color;
+  if(df.font) $("modalFont").value = df.font;
+  setTg("mBold", df.bold); setTg("mItal", df.italic); setTg("mUnd", df.underline);
+}
+function intToHex(c){
+  const h = n => (n>>>0).toString(16).padStart(2,'0');
+  return '#' + h((c>>>16)&255) + h((c>>>8)&255) + h(c&255);
+}
+function rgbArrToHex(a){
+  if(!a) return "#000000";
+  const h = v => Math.round(v*255).toString(16).padStart(2,'0');
+  return '#' + h(a[0]) + h(a[1]) + h(a[2]);
+}
+function famOf(f){
+  f = (f||'').toLowerCase();
+  if(f.includes('times') || f.includes('serif') || f.includes('roman')) return 'tiro';
+  if(f.includes('cour') || f.includes('mono')) return 'cour';
+  return 'helv';
+}
+function openModal({title, value="", extra=false, defaults=null, onOk}){
+  $("modalTitle").textContent = title;
+  $("modalText").value = value;
+  $("modalExtra").style.display = extra ? "flex" : "none";
+  if(extra && defaults) setStyleDefaults(defaults);
+  modalCb = onOk;
+  $("modal").classList.remove("hidden");
+  $("modalText").focus(); $("modalText").select();
+}
+function closeModal(){ $("modal").classList.add("hidden"); modalCb = null; }
+$("modalCancel").onclick = closeModal;
+$("modalOk").onclick = () => { const cb = modalCb; closeModal(); cb && cb(); };
+$("modalText").addEventListener("keydown", e => { if(e.key==="Enter" && e.ctrlKey) $("modalOk").click(); });
+
+/* ---------------- api helper (auth-aware) ---------------- */
+async function api(path, opts={}){
+  const r = await fetch(path, opts);
+  if(r.status === 401){ location.href = "/login"; throw new Error("Login required"); }
+  const ct = r.headers.get("content-type") || "";
+  const body = ct.includes("json") ? await r.json() : await r.text();
+  if(!r.ok){ throw new Error((body && body.error) || ("HTTP " + r.status)); }
+  return body;
+}
+function esc(s){ return (s||"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function escRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+/* ---------------- user / quota ---------------- */
+async function loadMe(){
+  try {
+    const me = await api("/api/me");
+    S.me = me;
+    $("userPill").textContent = "👤 " + me.email + (me.role === "admin" ? " (admin)" : "");
+    updateQuotaPill(me.used, me.quota);
+    $("adminLink").style.display = me.role === "admin" ? "inline-block" : "none";
+    if(!me.ocr) toast("OCR engine not available on this server — scanned PDFs can't be recognised.", true);
+  } catch(e){ /* handled by redirect */ }
+}
+function updateQuotaPill(used, quota){
+  const qp = $("quotaPill");
+  if(quota < 0){ qp.textContent = "PDFs: " + used + " / ∞"; qp.classList.remove("warn"); }
+  else {
+    qp.textContent = `PDFs: ${used}/${quota}`;
+    qp.classList.toggle("warn", used >= quota);
+  }
+}
+
+/* ---------------- open / upload ---------------- */
+$("btnOpen").onclick = () => $("fileInput").click();
+$("fileInput").onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  const fd = new FormData(); fd.append("file", f);
+  toast("Uploading " + f.name + " (" + (f.size/1048576).toFixed(1) + " MB)…");
+  try {
+    const info = await api("/api/upload", {method:"POST", body:fd});
+    openDoc(info);
+    if(info.quota !== undefined) updateQuotaPill(info.used, info.quota);
+  } catch(err){ toast("Upload failed: " + err.message, true); }
+  e.target.value = "";
+};
+
+function openDoc(info){
+  Object.assign(S, {id:info.id, name:info.name, page:0, pages:info.pages,
+                    hits:[], mode:"view", scanned:info.scanned_pages||0});
+  $("docInfo").innerHTML =
+    `<b>${esc(info.name)}</b> · ${info.pages} pages · ${(info.size/1048576).toFixed(1)} MB` +
+    (S.scanned ? ` · <span class="pill warn">${S.scanned} scanned page(s) → run OCR</span>` : "");
+  $("pageCount").textContent = info.pages;
+  $("editBar").style.display = "flex";
+  $("navBar").style.display = "flex";
+  $("dropHint").style.display = "none";
+  $("pageWrap").style.display = "block";
+  $("styleTip").style.display = S.scanned ? "inline-block" : "none";
+  const dl = $("btnDownload");
+  dl.style.pointerEvents = "auto"; dl.style.opacity = "1";
+  dl.href = `/api/${S.id}/download`;
+  $("resultList").innerHTML = "";
+  $("resultMeta").textContent = "Run a search to see matches here.";
+  setMode("view"); setMode(null);
+  gotoPage(0);
+  if(S.scanned) toast(`Note: ${S.scanned} page(s) are scanned images. Press “OCR ALL pages” to make them editable.`);
+}
+
+$("btnClose").onclick = async () => {
+  if(!S.id) return;
+  if(!confirm("Close this PDF and delete it from the server? (frees one quota slot; download first if you need the edits)")) return;
+  try { await api(`/api/${S.id}`, {method:"DELETE"}); } catch(e){}
+  location.reload();
+};
+
+/* ---------------- page loading ---------------- */
+function gotoPage(p){
+  if(!S.id) return;
+  p = Math.min(Math.max(0, p), S.pages - 1);
+  S.page = p;
+  $("pageNum").value = p + 1;
+  renderImage();
+}
+function renderImage(){
+  const img = $("pageImg");
+  S.token++;
+  img.src = `/api/${S.id}/page/${S.page}/render?zoom=${S.zoom}&t=${S.token}`;
+  img.onload = loadWords;
+  img.onerror = () => toast("Could not render page", true);
+}
+async function loadWords(){
+  try {
+    S.words = await api(`/api/${S.id}/page/${S.page}/words`);
+    drawOverlay();
+    drawHighlights();
+  } catch(err){ toast(err.message, true); }
+}
+
+function makeBox(item, kind){
+  const bbox = item.bbox, text = item.text;
+  const d = document.createElement("div");
+  d.className = "wbox " + (kind === "ocr" ? "obox" : "tbox");
+  const z = S.zoom;
+  d.style.left   = bbox[0]*z + "px";
+  d.style.top    = bbox[1]*z + "px";
+  d.style.width  = Math.max(2,(bbox[2]-bbox[0])*z) + "px";
+  d.style.height = Math.max(2,(bbox[3]-bbox[1])*z) + "px";
+  let defaults;
+  if(kind === "ocr"){
+    const h = bbox[3]-bbox[1];
+    let tip = text;
+    if(item.color){
+      const c = item.color.map(v=>Math.round(v*255));
+      tip = `${text}\nDetected: rgb(${c.join(",")})${item.bold?", bold":""}, ~${(h/0.74).toFixed(1)}pt`;
+    }
+    d.title = tip;
+    defaults = { size: +Math.max(4, h/0.74).toFixed(1),
+                 color: rgbArrToHex(item.color), font: "helv",
+                 bold: !!item.bold, italic: false, underline: false };
+  } else {
+    d.title = `${text}\n${item.font} ${(+item.size).toFixed(1)}pt` +
+              `${(item.flags&16)?" bold":""}${(item.flags&2)?" italic":""}`;
+    defaults = { size: +(+item.size).toFixed(1), color: intToHex(item.color),
+                 font: famOf(item.font), bold: !!(item.flags&16),
+                 italic: !!(item.flags&2), underline: false };
+  }
+  d.onclick = ev => {
+    ev.stopPropagation();
+    if(S._suppressClick){ S._suppressClick = false; return; }
+    if(S.mode !== "edit") return;
+    openModal({
+      title: kind === "ocr" ? "Edit scanned text — style auto-detected, adjust if needed"
+                            : "Edit text in place — style prefilled from the PDF",
+      value: text, extra: true, defaults,
+      onOk: async () => {
+        const newText = $("modalText").value, st = readStyle();
+        try {
+          await api(`/api/${S.id}/edit_span`, {method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({page:S.page, bbox, text:newText, kind, ...st})});
+          renderImage();
+          toast("Text updated.");
+        } catch(err){ toast("Edit failed: " + err.message, true); }
+      }
+    });
+  };
+  return d;
+}
+
+function drawOverlay(){
+  const ov = $("overlay");
+  ov.innerHTML = "";
+  ov.classList.toggle("editing", S.mode === "edit");
+  ov.classList.toggle("showocr", $("chkShowOcr").checked);
+  if(!S.words) return;
+  if(S.mode === "edit"){
+    for(const s of S.words.spans) ov.appendChild(makeBox(s, "text"));
+  }
+  for(const w of (S.words.ocr || [])){
+    if(!w.text.trim()) continue;
+    ov.appendChild(makeBox(w, "ocr"));
+  }
+}
+
+function drawHighlights(){
+  const ov = $("overlay");
+  ov.querySelectorAll(".hl").forEach(n => n.remove());
+  for(const h of S.hits){
+    if(h.page !== S.page) continue;
+    const d = document.createElement("div");
+    d.className = "hl";
+    const z = S.zoom, r = h.rect;
+    d.style.left = r[0]*z + "px"; d.style.top = r[1]*z + "px";
+    d.style.width = (r[2]-r[0])*z + "px"; d.style.height = (r[3]-r[1])*z + "px";
+    ov.appendChild(d);
+  }
+}
+
+/* page nav + zoom */
+$("prevPage").onclick = () => gotoPage(S.page - 1);
+$("nextPage").onclick = () => gotoPage(S.page + 1);
+$("pageNum").onchange = () => gotoPage(parseInt($("pageNum").value, 10) - 1);
+function setZoom(z){
+  S.zoom = Math.min(4, Math.max(.3, z));
+  $("zoomLbl").textContent = Math.round(S.zoom*100) + "%";
+  renderImage();
+}
+$("zoomIn").onclick  = () => setZoom(S.zoom + .2);
+$("zoomOut").onclick = () => setZoom(S.zoom - .2);
+document.addEventListener("keydown", e => {
+  if(e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
+  if(e.key === "ArrowRight") gotoPage(S.page + 1);
+  if(e.key === "ArrowLeft")  gotoPage(S.page - 1);
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase() === "f"){ e.preventDefault(); $("findBox").focus(); }
+});
+
+/* modes */
+function setMode(m){
+  S.mode = (S.mode === m) ? "view" : (m || "view");
+  $("modeEdit").classList.toggle("active", S.mode === "edit");
+  $("modeAdd").classList.toggle("active", S.mode === "add");
+  const hint = $("editHint");
+  if(S.mode === "edit"){ hint.textContent = "click = edit word/line · drag = select area (multi-line)"; hint.style.display = "inline-block"; }
+  else if(S.mode === "add"){ hint.textContent = "click = add at point · drag = adjustable text box"; hint.style.display = "inline-block"; }
+  else hint.style.display = "none";
+  drawOverlay();
+  if(S.id) $("pageWrap").style.cursor = S.mode === "add" ? "crosshair"
+                                      : (S.mode === "edit" ? "text" : "default");
+}
+$("modeEdit").onclick = () => setMode("edit");
+$("modeAdd").onclick  = () => setMode("add");
+$("chkShowOcr").onchange = drawOverlay;
+
+/* ---------------- multi-line region selection (drag) ---------------- */
+let drag = null;
+function ovCoords(ev){
+  const rc = $("overlay").getBoundingClientRect();
+  return [ev.clientX - rc.left, ev.clientY - rc.top];
+}
+$("overlay").addEventListener("mousedown", ev => {
+  if((S.mode !== "edit" && S.mode !== "add") || ev.button !== 0) return;
+  const [x, y] = ovCoords(ev);
+  drag = {x0:x, y0:y, el:null};
+});
+document.addEventListener("mousemove", ev => {
+  if(!drag) return;
+  const [x, y] = ovCoords(ev);
+  const w = Math.abs(x - drag.x0), h = Math.abs(y - drag.y0);
+  if(!drag.el && (w > 6 || h > 6)){
+    drag.el = document.createElement("div");
+    drag.el.className = "selbox";
+    $("overlay").appendChild(drag.el);
+  }
+  if(drag.el){
+    drag.el.style.left = Math.min(x, drag.x0) + "px";
+    drag.el.style.top  = Math.min(y, drag.y0) + "px";
+    drag.el.style.width  = w + "px";
+    drag.el.style.height = h + "px";
+    drag.x1 = x; drag.y1 = y;
+  }
+});
+document.addEventListener("mouseup", ev => {
+  if(!drag) return;
+  const el = drag.el; drag = null;
+  if(!el) return;                                   // simple click → word edit / point add
+  S._suppressClick = true;
+  setTimeout(() => S._suppressClick = false, 150);
+  const z = S.zoom;
+  const x0 = parseFloat(el.style.left)/z,  y0 = parseFloat(el.style.top)/z;
+  const x1 = x0 + parseFloat(el.style.width)/z, y1 = y0 + parseFloat(el.style.height)/z;
+  el.remove();
+  const rect = [x0, y0, x1, y1];
+  if(S.mode === "add"){
+    openAddModal({rect});                           // adjustable text BOX
+    return;
+  }
+  if(!selectionText(rect).trim()){
+    toast("No text inside the selection — drag across text lines.", true);
+    return;
+  }
+  openRegionEditor(rect);
+});
+
+function openAddModal({x, y, rect}){
+  const where = rect ? `box (${(rect[2]-rect[0]).toFixed(0)}×${(rect[3]-rect[1]).toFixed(0)} pt — text wraps & auto-fits)`
+                     : `point (${x.toFixed(0)}, ${y.toFixed(0)}) — set size & style below`;
+  openModal({title:`Add text at ${where}`, value:"", extra:true,
+    defaults:{size:14, color:"#000000", font:"helv", bold:false, italic:false, underline:false},
+    onOk: async () => {
+      const text = $("modalText").value;
+      if(!text.trim()) return;
+      const st = readStyle();
+      const payload = {page:S.page, text, ...st};
+      if(rect) payload.rect = rect; else { payload.x = x; payload.y = y; }
+      try {
+        await api(`/api/${S.id}/add_text`, {method:"POST",
+          headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload)});
+        renderImage(); toast("Text added.");
+      } catch(err){ toast("Failed: " + err.message, true); }
+    }});
+}
+
+function collectSelection(rect){
+  const [x0, y0, x1, y1] = rect;
+  const inside = b => {
+    const cx = (b[0]+b[2])/2, cy = (b[1]+b[3])/2;
+    return cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
+  };
+  const parts = [];
+  for(const s of (S.words ? S.words.spans : [])) if(inside(s.bbox))
+    parts.push({y:s.bbox[1], x:s.bbox[0], t:s.text, h:s.bbox[3]-s.bbox[1], obj:s, kind:"text"});
+  for(const w of (S.words ? (S.words.ocr||[]) : [])) if(w.text.trim() && inside(w.bbox))
+    parts.push({y:w.bbox[1], x:w.bbox[0], t:w.text, h:w.bbox[3]-w.bbox[1], obj:w, kind:"ocr"});
+  parts.sort((a,b) => (a.y - b.y) || (a.x - b.x));
+  const lines = [];
+  for(const p of parts){
+    const last = lines[lines.length-1];
+    if(last && Math.abs(p.y - last.y) < Math.max(3, p.h*0.55)) last.t += " " + p.t;
+    else lines.push({y:p.y, t:p.t});
+  }
+  let defaults = { size: 12, color: "#000000", font: "helv",
+                   bold: false, italic: false, underline: false };
+  const first = parts[0];
+  if(first){
+    if(first.kind === "text"){
+      const s = first.obj;
+      defaults = { size: +(+s.size).toFixed(1), color: intToHex(s.color),
+                   font: famOf(s.font), bold: !!(s.flags&16),
+                   italic: !!(s.flags&2), underline: false };
+    } else {
+      const w = first.obj;
+      defaults = { size: +Math.max(4, first.h/0.74).toFixed(1),
+                   color: rgbArrToHex(w.color), font: "helv",
+                   bold: !!w.bold, italic: false, underline: false };
+    }
+  }
+  return { text: lines.map(l => l.t).join("\n"), defaults };
+}
+
+function selectionText(rect){ return collectSelection(rect).text; }
+
+function openRegionEditor(rect){
+  const sel = collectSelection(rect);
+  openModal({
+    title: "Edit selection — " + (sel.text ? sel.text.split("\n").length : 0) +
+           " line(s) · style prefilled, adjust freely",
+    value: sel.text, extra: true, defaults: sel.defaults,
+    onOk: async () => {
+      const newText = $("modalText").value, st = readStyle();
+      try {
+        const r = await api(`/api/${S.id}/replace_region`, {method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({page:S.page, rect, text:newText, ...st})});
+        renderImage();
+        toast(`Selection replaced (${r.replaced_spans} span(s), ${r.ocr_words} OCR word(s)).`);
+      } catch(err){ toast("Replace failed: " + err.message, true); }
+    }
+  });
+}
+
+/* add-text mode (click = point insert) */
+$("overlay").onclick = ev => {
+  if(S.mode !== "add" || S._suppressClick) return;
+  const rect = $("overlay").getBoundingClientRect();
+  const x = (ev.clientX - rect.left) / S.zoom;
+  const y = (ev.clientY - rect.top)  / S.zoom;
+  openAddModal({x, y});
+};
+
+/* ---------------- find ---------------- */
+async function doFind(){
+  const q = $("findBox").value;
+  if(!q.trim()) return toast("Type something to find.", true);
+  try {
+    const r = await api(`/api/${S.id}/search?q=${encodeURIComponent(q)}&ocr=${$("chkOcr").checked?1:0}`);
+    S.hits = r.results;
+    const meta = `${r.count} match${r.count===1?"":"es"}${r.truncated ? " (truncated)" : ""}` +
+                 (S.scanned && !S.hits.some(h=>h.kind==="ocr") ? " · tip: run OCR to also search scanned pages" : "");
+    $("resultMeta").textContent = meta;
+    const ul = $("resultList"); ul.innerHTML = "";
+    if(!r.count) ul.innerHTML = `<li class="muted" style="cursor:default">No matches found.</li>`;
+    for(const h of r.results){
+      const li = document.createElement("li");
+      const ctx = esc(h.context).replace(new RegExp(escRe(q), "ig"), m => `<mark>${esc(m)}</mark>`);
+      li.innerHTML = `<span class="pg">p.${h.page+1}</span><span class="kind ${h.kind}">${h.kind==="ocr"?"OCR":"text"}</span><span class="ctx">${ctx}</span>`;
+      li.onclick = () => { gotoPage(h.page); setTimeout(drawHighlights, 350); };
+      ul.appendChild(li);
+    }
+    drawHighlights();
+    toast(`${r.count} match${r.count===1?"":"es"} found.`);
+  } catch(err){ toast("Search failed: " + err.message, true); }
+}
+$("btnFind").onclick = doFind;
+$("findBox").addEventListener("keydown", e => { if(e.key === "Enter") doFind(); });
+
+/* ---------------- replace ---------------- */
+async function doReplace(scope){
+  const find = $("findBox").value, repl = $("replBox").value;
+  if(!find.trim()) return toast("Type something to find first.", true);
+  if(scope === "all" && !confirm(`Replace EVERY occurrence of “${find}” with “${repl}” in all ${S.pages} pages?`)) return;
+  try {
+    toast("Replacing… (large documents may take a few seconds)");
+    const r = await api(`/api/${S.id}/replace`, {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({find, replace:repl, scope, page:S.page,
+        ocr:$("chkOcr").checked, font:$("ocrFont").value,
+        size_scale: parseFloat($("ocrScale").value) || 1.0})});
+    toast(`Done — ${r.replaced} replacement(s) across ${r.pages_touched} page(s).`);
+    renderImage();
+    if(S.hits.length) doFind();
+  } catch(err){ toast("Replace failed: " + err.message, true); }
+}
+$("btnReplPage").onclick = () => doReplace("page");
+$("btnReplAll").onclick  = () => doReplace("all");
+
+/* ---------------- OCR ---------------- */
+$("btnOcrPage").onclick = async () => {
+  try {
+    toast("Running OCR on this page…");
+    const r = await api(`/api/${S.id}/ocr/page/${S.page}`, {method:"POST"});
+    toast(`OCR done: ${r.words} words recognised on page ${S.page+1}.`);
+    loadWords();
+  } catch(err){ toast("OCR failed: " + err.message, true); }
+};
+$("btnOcrRange").onclick = async () => {
+  const spec = $("ocrPages").value.trim();
+  if(!spec) return toast("Type pages first — e.g.  6-23  or  6,45,64,3", true);
+  try {
+    const r = await api(`/api/${S.id}/ocr/start`, {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({pages: spec})});
+    if(r.invalid && r.invalid.length)
+      toast(`Ignored invalid/out-of-range entries: ${r.invalid.join(", ")}`, true);
+    if(r.queued === 0){
+      toast(r.message || "Nothing to OCR for those pages. (Already OCR'd? Untick with force)");
+      return;
+    }
+    toast(`OCR started on ${r.queued} page(s): ${r.pages_1based.join(", ")} — progress below.`);
+    $("ocrBarWrap").style.display = "block";
+    clearInterval(S.ocrTimer);
+    S.ocrTimer = setInterval(pollOcr, 900);
+  } catch(err){ toast("OCR failed: " + err.message, true); }
+};
+$("ocrPages").addEventListener("keydown", e => { if(e.key === "Enter") $("btnOcrRange").click(); });
+$("btnOcrAll").onclick = async () => {
+  try {
+    const r = await api(`/api/${S.id}/ocr/start`, {method:"POST",
+      headers:{"Content-Type":"application/json"}, body:"{}"});
+    if(r.queued === 0){ toast("Nothing to OCR — all remaining pages already have a text layer."); return; }
+    toast(`OCR started on ${r.queued} page(s) — you can keep working meanwhile.`);
+    $("ocrBarWrap").style.display = "block";
+    clearInterval(S.ocrTimer);
+    S.ocrTimer = setInterval(pollOcr, 900);
+  } catch(err){ toast("OCR failed: " + err.message, true); }
+};
+async function pollOcr(){
+  try {
+    const s = await api(`/api/${S.id}/ocr/status`);
+    if(s.total){
+      $("ocrBar").style.width = Math.round(100*s.done/s.total) + "%";
+      $("ocrStatus").textContent = `OCR ${s.done}/${s.total}`;
+    }
+    if(s.error){ clearInterval(S.ocrTimer); toast("OCR error: " + s.error, true); }
+    if(s.total && s.done >= s.total && !s.running){
+      clearInterval(S.ocrTimer);
+      $("ocrStatus").textContent = `OCR finished (${s.done_pages} page(s) recognised)`;
+      toast("OCR finished — scanned pages are now searchable & editable 🎉");
+      loadWords();
+    }
+  } catch(e){ /* transient */ }
+}
+
+/* ---------------- revert ---------------- */
+$("btnRevert").onclick = async () => {
+  if(!confirm("Discard ALL edits and reload the original file?")) return;
+  try { await api(`/api/${S.id}/revert`, {method:"POST"}); renderImage(); toast("Reverted to original."); }
+  catch(err){ toast(err.message, true); }
+};
+
+loadMe();
+</script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a3f1af459a89d23d',t:'MTc5MDA4NDA0MA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
