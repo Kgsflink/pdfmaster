@@ -1,0 +1,52 @@
+# ---------------------------------------------------------------------------
+# PDF Power Editor — core requirements (always needed)
+# ---------------------------------------------------------------------------
+flask>=3.0
+pymupdf>=1.24.10          # PDF engine (editing, search, redaction, saving)
+pillow>=10.0              # images / OCR preprocessing
+numpy>=1.24               # colour + style detection, inpainting helpers
+opencv-python-headless>=4.8   # inpainting fallback, deskew, enhancement
+                              # (use "opencv-python" instead if you want cv2 GUI)
+python-docx>=1.1          # exact-layout DOCX export
+lxml>=4.9                 # DOCX XML building
+
+# ---------------------------------------------------------------------------
+# OCR — install at least ONE of these
+# ---------------------------------------------------------------------------
+# (a) Offline, 100 % pip, no system libraries — recommended for Windows/Android:
+rapidocr-onnxruntime>=1.2
+# (b) Tesseract wrapper — needs the tesseract binary installed as well:
+#     Windows:  https://github.com/UB-Mannheim/tesseract/wiki   (G:\tesseract is auto-detected)
+#     Android/Termux: pkg install tesseract
+#     Bundled here: .tessenv/bin/tesseract (auto-detected, rootless) with the
+#                   eng + hin language packs in .tessenv/share/tessdata/
+pytesseract>=0.3.10
+# (c) optional heavyweight alternative (needs torch):
+# easyocr
+
+# ---------------------------------------------------------------------------
+# Hindi / multi-language (shipped with the project — nothing to install)
+# ---------------------------------------------------------------------------
+#   fonts/NotoSansDevanagari-*.ttf      writing/editing Hindi (shaped)
+#   models/devanagari_rec.onnx          Devanagari OCR for the RapidOCR backend
+#   models/devanagari_dict.txt          its character dictionary (PP-OCRv5)
+#   .tessenv/                           Tesseract 5.5.3 + hin/eng packs
+# Want another script? Drop its font into fonts/ and/or its
+# "<script>_rec.onnx" + "<script>_dict.txt" into models/ — they are picked up
+# automatically (see tools/doctor.py). Non-Latin text in a PDF needs pymupdf
+# >= 1.23.5 for the text shaper (insert_htmlbox).
+
+# ---------------------------------------------------------------------------
+# AI inpainting / object removal (optional but strongly recommended)
+# ---------------------------------------------------------------------------
+# pip install iopaint            # LaMa model, ~200 MB download on first use
+#   → run it once so the model is cached:   iopaint run --model=lama --help
+#   → needs Python <= 3.12 (its Pillow pin has no wheel for 3.13 yet)
+# Without iopaint the app still removes objects using OpenCV inpainting
+# (Telea + Navier-Stokes + feathering), which is very good on scans/documents.
+
+# ---------------------------------------------------------------------------
+# Production server (optional)
+# ---------------------------------------------------------------------------
+# waitress>=3.0            # Windows-friendly WSGI server
+# gunicorn>=21             # Linux/macOS
